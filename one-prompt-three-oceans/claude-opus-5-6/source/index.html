@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Open Water</title><link rel="icon" href="data:,"></head>
+<body><canvas id="view" tabindex="0" aria-label="Ocean view. Steer the boat with W, A, S, D or the arrow keys."></canvas>
+<div id="load"><p>Open Water</p><span>Casting off…</span></div>
+<header><h1>Open Water</h1><nav id="cams" aria-label="Camera"></nav></header>
+<aside id="panel"><button id="fold" aria-expanded="true" aria-controls="body">Sea state</button><div id="body"><div id="presets" role="group" aria-label="Presets"></div><div id="sliders"></div><p id="beau"></p></div></aside>
+<figure id="scope"><canvas id="hull" width="560" height="360"></canvas><figcaption><b>Hull forces</b><span><i class="l"></i>lift <i class="w"></i>weight <i class="t"></i>thrust</span></figcaption></figure>
+<section id="helm" aria-label="Instruments"></section>
+<div id="touch"><div><button data-k="a" aria-label="Steer left">◀</button><button data-k="d" aria-label="Steer right">▶</button></div><div><button data-k="w" aria-label="Ahead">▲</button><button data-k="s" aria-label="Astern">▼</button></div></div>
+<p id="keys"><kbd>W</kbd><kbd>S</kbd> throttle <kbd>A</kbd><kbd>D</kbd> steer <kbd>C</kbd> camera <kbd>R</kbd> reset <kbd>H</kbd> hide panels · drag to look, scroll to zoom</p>
+<script type="module" src="/src/main.js"></script></body></html>

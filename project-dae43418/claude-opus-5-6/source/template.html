@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexapod proving ground</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --ink: #efe6d2; --dim: #b3aa95; --line: rgba(239,230,210,.16); --bg: rgba(24,22,19,.80); --amber: #e0a052; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #171512; color: var(--ink); font: 14px/1.35 Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+canvas { display: block; touch-action: none; outline: none; }
+body > canvas { position: fixed; inset: 0; cursor: crosshair; }
+#boot { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 24px; text-align: center; background: #171512; transition: opacity .8s; }
+.ready #boot { opacity: 0; pointer-events: none; }
+.card { background: var(--bg); border-radius: 6px; backdrop-filter: blur(9px); }
+#panel { position: fixed; top: 60px; right: 16px; width: 268px; max-height: calc(100dvh - 76px); overflow: auto; padding: 4px 16px 14px; scrollbar-width: thin; scrollbar-color: rgba(239,230,210,.3) transparent; }
+#panel section { padding: 12px 0 10px; border-bottom: 1px solid var(--line); }
+#panel section:last-child { border: 0; padding-bottom: 0; }
+h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.row { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; margin-bottom: 7px; }
+.row label { color: var(--dim); } .row input { grid-column: 1 / -1; }
+input[type=range] { appearance: none; width: 100%; height: 20px; margin: 0; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--amber) var(--f, 50%), rgba(239,230,210,.24) 0); }
+input[type=range]::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--amber) var(--f, 50%), rgba(239,230,210,.24) 0); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5.5px; border-radius: 50%; background: var(--ink); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
+button { font: inherit; color: var(--ink); background: rgba(239,230,210,.09); border: 0; border-radius: 4px; padding: 7px 10px; cursor: pointer; }
+button:hover { background: rgba(239,230,210,.18); }
+button[aria-pressed=true] { background: var(--amber); color: #1c1710; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; } body > canvas:focus-visible { outline: none; }
+.seg { display: flex; gap: 2px; } .seg button { flex: 1; padding: 6px 2px; border-radius: 0; } .seg button:first-child { border-radius: 4px 0 0 4px; } .seg button:last-child { border-radius: 0 4px 4px 0; }
+.sub { color: var(--dim); margin: 0 0 5px; }
+.check { display: flex; align-items: center; gap: 9px; padding: 3px 0; cursor: pointer; } .check input { accent-color: var(--amber); width: 15px; height: 15px; margin: 0; } .check span { flex: 1; } kbd { font: inherit; color: var(--dim); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#top { position: fixed; top: 16px; right: 16px; display: flex; gap: 6px; } #top button { background: var(--bg); backdrop-filter: blur(9px); } #top button:hover { background: rgba(60,54,45,.9); } #top button[aria-pressed=true] { background: var(--amber); }
+#data { position: fixed; left: 16px; bottom: 16px; width: 372px; padding: 12px 14px; }
+#data dl { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px 14px; margin: 0 0 10px; } #data dl div { min-width: 62px; } dt { color: var(--dim); font-size: 12.5px; } dd { margin: 0; font-size: 16px; }
+#gaitplot { width: 100%; height: 132px; }
+#data p { margin: 6px 0 0; color: var(--dim); font-size: 12.5px; }
+#hint { position: fixed; left: 16px; top: 16px; max-width: 330px; padding: 11px 14px; transition: opacity .8s; } #hint.gone { opacity: 0; pointer-events: none; } #hint p { margin: 0; } #hint p + p { margin-top: 4px; color: var(--dim); }
+#note { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); padding: 9px 14px; opacity: 0; transition: opacity .25s; pointer-events: none; } #note.on { opacity: 1; }
+.bare #panel, .bare #data, .bare #hint { display: none; }
+@media (max-width: 760px) { #panel { left: 12px; right: 12px; width: auto; max-height: 56dvh; } #data { display: none; } #hint { top: 60px; right: 12px; left: 12px; max-width: none; } body:not(.bare) #hint { display: none; } .bare #hint { display: block; } #top { right: 12px; } }
+@media (max-height: 640px) { #data #gaitplot { height: 84px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="boot" role="status">Building the course</div>
+<div id="hint" class="card"><p>Walk with W A S D, hold Shift to run, or click the ground.</p><p>Drag to orbit, scroll to zoom. Q and E turn on the spot.</p></div>
+<div id="note" class="card" role="status"></div>
+<div id="top"><button id="tour" aria-pressed="false">Tour the course</button><button id="home">Reset position</button><button id="panel-toggle" aria-expanded="true" aria-controls="panel">Hide panel</button></div>
+<div id="panel" class="card">
+  <section id="s-move"><h2>Movement</h2><p class="sub">Gait</p><div class="seg" id="gait" role="group" aria-label="Gait" style="margin-bottom:7px"><button data-v="auto">Auto</button><button data-v="tripod">Tripod</button><button data-v="ripple">Ripple</button><button data-v="wave">Wave</button></div><p class="sub" id="cap"></p></section>
+  <section id="s-body"><h2>Body</h2></section>
+  <section id="s-ground"><h2>Ground</h2></section>
+  <section id="debug"><h2>Overlays</h2>
+    <label class="check"><input type="checkbox" data-k="targets"><span>IK targets and foot load</span><kbd>1</kbd></label>
+    <label class="check"><input type="checkbox" data-k="chains"><span>Joint chains</span><kbd>2</kbd></label>
+    <label class="check"><input type="checkbox" data-k="rays"><span>Ground detection rays</span><kbd>3</kbd></label>
+    <label class="check"><input type="checkbox" data-k="paths"><span>Foot trajectories</span><kbd>4</kbd></label>
+    <label class="check"><input type="checkbox" data-k="com"><span>Center of mass and support</span><kbd>5</kbd></label></section>
+  <section><h2>View</h2><label class="check" style="margin-bottom:8px"><input type="checkbox" id="follow" checked><span>Camera follows creature</span><kbd>F</kbd></label><p class="sub">Render quality, <span id="res"></span></p><div class="seg" id="quality" role="group" aria-label="Render quality"><button data-v="auto">Auto</button><button data-v="high">High</button><button data-v="medium">Medium</button><button data-v="low">Low</button></div></section>
+  <section><button id="defaults" style="width:100%">Restore default settings</button></section>
+</div>
+<div id="data" class="card"><dl><div><dt>Speed, m/s</dt><dd id="r-speed">0</dd></div><div><dt>Gait</dt><dd id="r-gait">Standing</dd></div><div><dt>Feet down</dt><dd id="r-down">6 of 6</dd></div><div><dt>Frames/s</dt><dd id="r-fps">60</dd></div><div><dt>Body tilt</dt><dd id="r-slope">0</dd></div><div><dt>Stability</dt><dd id="r-margin">0</dd></div><div><dt>Foot slip</dt><dd id="r-slip">0</dd></div><div></div></dl><canvas id="gaitplot" role="img" aria-label="Footfall chart for the last four seconds"></canvas><p>Bars show each foot on the ground, taller when it carries more weight.</p></div>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>

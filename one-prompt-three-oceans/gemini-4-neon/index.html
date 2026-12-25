@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pelagos — Real-Time Ocean &amp; Buoyancy Simulation</title>
+    <script type="module" crossorigin src="./assets/index-CZHH1vNT.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-UMmU_oyp.css">
+  </head>
+  <body>
+    <canvas id="ocean-canvas"></canvas>
+
+    <!-- Underwater subtle vignette & depth tint overlay -->
+    <div id="underwater-overlay" aria-hidden="true"></div>
+
+    <!-- Top-left title & telemetry badge -->
+    <header id="hud-header" class="glass-panel">
+      <div class="brand-row">
+        <div class="brand-dot"></div>
+        <div>
+          <h1>PELAGOS</h1>
+          <p class="subtitle">Real-Time Spectral Ocean &amp; Buoyancy Engine</p>
+        </div>
+      </div>
+      <div class="telemetry-grid">
+        <div class="metric">
+          <span class="label">SPEED</span>
+          <span class="value" id="tel-speed">0.0 kn</span>
+        </div>
+        <div class="metric">
+          <span class="label">HDG</span>
+          <span class="value" id="tel-heading">000°</span>
+        </div>
+        <div class="metric">
+          <span class="label">DEPTH</span>
+          <span class="value" id="tel-depth">14.2 m</span>
+        </div>
+        <div class="metric">
+          <span class="label">WAVE</span>
+          <span class="value" id="tel-wave">0.0 m</span>
+        </div>
+        <div class="metric">
+          <span class="label">PITCH / ROLL</span>
+          <span class="value" id="tel-attitude">0° / 0°</span>
+        </div>
+        <div class="metric">
+          <span class="label">FPS</span>
+          <span class="value" id="tel-fps">60</span>
+        </div>
+      </div>
+      <div id="zone-indicator" class="zone-pill">SURFACE · OPEN WATER</div>
+    </header>
+
+    <!-- Right collapsible control deck -->
+    <aside id="control-panel" class="glass-panel">
+      <div class="panel-header">
+        <span>OCEAN &amp; WEATHER</span>
+        <button id="btn-collapse" class="icon-btn" title="Collapse controls" aria-label="Collapse controls">▾</button>
+      </div>
+      <div id="panel-body">
+        <div class="preset-row">
+          <button class="preset-btn active" data-preset="calm">Lagoon</button>
+          <button class="preset-btn" data-preset="trades">Trade Winds</button>
+          <button class="preset-btn" data-preset="gale">Gale</button>
+          <button class="preset-btn" data-preset="storm">Storm</button>
+        </div>
+
+        <div class="control-group">
+          <label for="slider-wind">
+            <span>Wind Speed</span>
+            <span class="val" id="val-wind">9.0 m/s</span>
+          </label>
+          <input id="slider-wind" type="range" min="0" max="30" step="0.5" value="9" />
+        </div>
+
+        <div class="control-group">
+          <label for="slider-wind-dir">
+            <span>Wind Direction</span>
+            <span class="val" id="val-wind-dir">045°</span>
+          </label>
+          <input id="slider-wind-dir" type="range" min="0" max="360" step="1" value="45" />
+        </div>
+
+        <div class="control-group">
+          <label for="slider-wave-height">
+            <span>Wave Height</span>
+            <span class="val" id="val-wave-height">1.00×</span>
+          </label>
+          <input id="slider-wave-height" type="range" min="0.1" max="2.8" step="0.05" value="1.0" />
+        </div>
+
+        <div class="control-group">
+          <label for="slider-water-depth">
+            <span>Water Depth</span>
+            <span class="val" id="val-water-depth">18.0 m</span>
+          </label>
+          <input id="slider-water-depth" type="range" min="4" max="40" step="0.5" value="18" />
+        </div>
+
+        <div class="control-group">
+          <label for="slider-storm">
+            <span>Storm Intensity</span>
+            <span class="val" id="val-storm">15%</span>
+          </label>
+          <input id="slider-storm" type="range" min="0" max="1" step="0.01" value="0.15" />
+        </div>
+
+        <div class="control-group">
+          <label for="slider-sun">
+            <span>Sun Elevation</span>
+            <span class="val" id="val-sun">34°</span>
+          </label>
+          <input id="slider-sun" type="range" min="4" max="78" step="1" value="34" />
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section-label">CAMERA VIEW</div>
+        <div class="camera-grid">
+          <button class="cam-btn active" data-cam="follow">Follow Boat</button>
+          <button class="cam-btn" data-cam="orbit">Free Orbit</button>
+          <button class="cam-btn" data-cam="helm">Helm POV</button>
+          <button class="cam-btn" data-cam="underwater">Underwater</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="action-grid">
+          <button id="btn-drop-crate" class="action-btn">+ Drop Crate</button>
+          <button id="btn-drop-barrel" class="action-btn">+ Drop Barrel</button>
+          <button id="btn-debug-buoyancy" class="action-btn">Buoyancy Debug</button>
+          <button id="btn-reset" class="action-btn">Reset Scene</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom-left navigation hints -->
+    <footer id="controls-hint" class="glass-panel">
+      <div class="hint-keys">
+        <span><kbd>W</kbd><kbd>S</kbd> Throttle</span>
+        <span><kbd>A</kbd><kbd>D</kbd> Steer</span>
+        <span><kbd>Shift</kbd> Boost</span>
+        <span><kbd>Space</kbd> Brake</span>
+        <span><kbd>U</kbd> Dive</span>
+        <span><kbd>C</kbd> Camera</span>
+        <span><kbd>Drag</kbd> Look · <kbd>Scroll</kbd> Zoom</span>
+      </div>
+    </footer>
+
+  </body>
+</html>

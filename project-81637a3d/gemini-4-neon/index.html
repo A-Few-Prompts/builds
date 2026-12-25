@@ -1,0 +1,4344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HYDRAULAB — Real-Time 3D Fluid Physics Flume</title>
+<style>
+  :root {
+    --bg-panel: rgba(11, 16, 23, 0.80);
+    --bg-panel-solid: #0d131c;
+    --bg-card: rgba(255, 255, 255, 0.045);
+    --border: rgba(148, 184, 218, 0.16);
+    --border-hi: rgba(56, 189, 248, 0.45);
+    --text: #e6eef8;
+    --text-dim: #8da2b8;
+    --accent: #38bdf8;
+    --accent-2: #f59e0b;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --radius: 10px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, system-ui, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #070b10; color: var(--text);
+    font-family: var(--font); font-size: 12px;
+    user-select: none; -webkit-user-select: none;
+  }
+  #canvas-wrap {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    cursor: grab;
+  }
+  #canvas-wrap.dragging { cursor: grabbing; }
+  #canvas-wrap.mode-stir { cursor: crosshair; }
+  #canvas-wrap.mode-spawn { cursor: cell; }
+  #canvas-wrap.mode-obstacle { cursor: pointer; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Top-left HUD & Telemetry */
+  #hud-left {
+    position: fixed; top: 14px; left: 14px; z-index: 20;
+    display: flex; flex-direction: column; gap: 8px;
+    pointer-events: none;
+  }
+  .glass {
+    background: var(--bg-panel);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.05);
+    pointer-events: auto;
+  }
+  #brand-card {
+    padding: 9px 13px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .brand-badge {
+    width: 28px; height: 28px; border-radius: 7px;
+    background: linear-gradient(135deg, #0ea5e9, #0369a1);
+    display: grid; place-items: center;
+    box-shadow: 0 0 14px rgba(14, 165, 233, 0.4);
+    font-weight: 800; font-size: 13px; color: #fff; letter-spacing: -0.5px;
+  }
+  .brand-title { font-weight: 700; font-size: 12.5px; letter-spacing: 0.08em; }
+  .brand-sub { font-size: 10px; color: var(--text-dim); letter-spacing: 0.04em; margin-top: 1px; }
+
+  #stats-card {
+    padding: 8px 11px; width: 224px;
+    font-family: var(--mono); font-size: 10.5px;
+  }
+  .stats-top {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 5px;
+  }
+  .fps-big { font-size: 16px; font-weight: 700; line-height: 1; }
+  .fps-unit { font-size: 10px; color: var(--text-dim); margin-left: 3px; }
+  #fps-graph {
+    width: 112px; height: 24px; display: block;
+    background: rgba(0,0,0,0.28); border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px;
+    border-top: 1px solid rgba(255,255,255,0.07); padding-top: 5px;
+  }
+  .stat-row { display: flex; justify-content: space-between; color: var(--text-dim); }
+  .stat-val { color: var(--text); font-weight: 600; }
+
+  /* Top-right Control Panel */
+  #panel-wrap {
+    position: fixed; top: 12px; right: 12px; z-index: 25;
+    width: 266px; max-height: calc(100vh - 86px);
+    display: flex; flex-direction: column;
+  }
+  #panel-header {
+    padding: 8px 11px;
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; border-bottom: 1px solid var(--border);
+  }
+  #panel-wrap.collapsed #panel-header { border-bottom: none; }
+  #panel-wrap.collapsed #panel-body { display: none; }
+  .panel-title {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--accent);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--good); box-shadow: 0 0 8px var(--good);
+  }
+  .status-dot.paused { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .collapse-btn {
+    background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+    color: var(--text-dim); border-radius: 5px; width: 22px; height: 22px;
+    display: grid; place-items: center; cursor: pointer; font-size: 11px;
+  }
+  .collapse-btn:hover { color: var(--text); border-color: var(--border-hi); }
+
+  #panel-body {
+    padding: 8px 10px 10px;
+    overflow-y: auto; overflow-x: hidden;
+    display: flex; flex-direction: column; gap: 8px;
+    scrollbar-width: thin; scrollbar-color: rgba(148,184,218,0.28) transparent;
+  }
+  #panel-body::-webkit-scrollbar { width: 5px; }
+  #panel-body::-webkit-scrollbar-thumb { background: rgba(148,184,218,0.28); border-radius: 3px; }
+
+  .sec-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--text-dim);
+    margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .btn-row { display: grid; gap: 5px; }
+  .btn-row.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .btn-row.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .btn-row.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .btn-row.cols-5 { grid-template-columns: repeat(5, 1fr); }
+
+  button.ui-btn {
+    background: var(--bg-card); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 7px; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all 0.14s ease;
+    font-family: var(--font); white-space: nowrap;
+  }
+  button.ui-btn:hover {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: var(--border-hi);
+  }
+  button.ui-btn.active {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: var(--accent); color: #fff;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.22);
+  }
+  button.ui-btn.amber {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.45); color: #fde68a;
+  }
+  button.ui-btn.amber:hover {
+    background: rgba(245, 158, 11, 0.28);
+    border-color: var(--accent-2); color: #fff;
+  }
+  button.ui-btn.small { padding: 4px 5px; font-size: 10px; }
+
+  .gate-box {
+    background: rgba(14, 165, 233, 0.06);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 8px; padding: 8px 9px;
+  }
+  .slider-group { display: flex; flex-direction: column; gap: 6px; }
+  .slider-row { display: flex; flex-direction: column; gap: 3px; }
+  .slider-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px;
+  }
+  .slider-head span:first-child { color: #cbd8e6; }
+  .slider-val {
+    font-family: var(--mono); font-size: 10.5px; color: var(--accent);
+    font-weight: 600;
+  }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 5px; border-radius: 3px;
+    background: rgba(148, 184, 218, 0.18); outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 13px; height: 13px; border-radius: 50%;
+    background: var(--accent); border: 2px solid #0b1017;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+    transition: transform 0.1s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
+  input[type="range"].amber-range::-webkit-slider-thumb {
+    background: var(--accent-2);
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+  }
+
+  .presets-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .preset-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 8px; text-align: left;
+  }
+  .preset-swatch {
+    width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.35);
+  }
+
+  .toggle-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+  }
+  .divider { height: 1px; background: rgba(255,255,255,0.07); }
+
+  /* Bottom Interaction Dock */
+  #dock-wrap {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    pointer-events: none;
+  }
+  #dock {
+    padding: 5px; display: flex; gap: 5px; align-items: center;
+  }
+  .tool-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 11px; border-radius: 7px;
+    background: transparent; border: 1px solid transparent;
+    color: var(--text-dim); font-size: 11.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.14s ease;
+    font-family: var(--font);
+  }
+  .tool-btn:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+  .tool-btn.active {
+    color: #fff; background: rgba(56, 189, 248, 0.22);
+    border-color: var(--accent);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.24);
+  }
+  .kbd {
+    font-family: var(--mono); font-size: 9.5px;
+    padding: 1px 4px; border-radius: 3px;
+    background: rgba(255,255,255,0.1); color: #cbd5e1;
+  }
+  #dock-hint {
+    font-size: 11px; color: rgba(226, 238, 250, 0.78);
+    background: rgba(9, 14, 21, 0.72); backdrop-filter: blur(8px);
+    padding: 4px 11px; border-radius: 99px;
+    border: 1px solid rgba(148,184,218,0.14);
+    white-space: nowrap;
+  }
+
+  #error-banner {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(7, 11, 16, 0.94); place-items: center; padding: 24px;
+  }
+  #error-banner.show { display: grid; }
+  .error-box {
+    max-width: 480px; padding: 22px; border-radius: 12px;
+    background: #111827; border: 1px solid #ef4444;
+    line-height: 1.5;
+  }
+  .error-box h2 { color: #f87171; margin-bottom: 8px; font-size: 16px; }
+
+  @media (max-width: 720px) {
+    #panel-wrap { width: 250px; }
+    #stats-card { display: none; }
+    #dock-hint { display: none; }
+  }
+</style>
+
+<script type="importmap">{"imports":{"three":"./studio-three/three.module.js","three/addons/controls/OrbitControls.js":"./studio-three/OrbitControls.js"}}</script>
+</head>
+<body>
+
+<div id="canvas-wrap"></div>
+
+<!-- Top-Left Brand + Live Performance Telemetry -->
+<div id="hud-left">
+  <div id="brand-card" class="glass">
+    <div class="brand-badge">HL</div>
+    <div>
+      <div class="brand-title">HYDRAULAB // FLUME-04</div>
+      <div class="brand-sub">3D PBF Fluid Dynamics &amp; SSFR Surface</div>
+    </div>
+  </div>
+
+  <div id="stats-card" class="glass">
+    <div class="stats-top">
+      <div><span id="stat-fps" class="fps-big">60</span><span class="fps-unit">FPS</span></div>
+      <canvas id="fps-graph" width="112" height="24"></canvas>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-row"><span>Frame</span><span id="stat-frame" class="stat-val">16.6ms</span></div>
+      <div class="stat-row"><span>Physics</span><span id="stat-phys" class="stat-val">4.0ms</span></div>
+      <div class="stat-row"><span>Render</span><span id="stat-ren" class="stat-val">3.0ms</span></div>
+      <div class="stat-row"><span>Fluid</span><span id="stat-parts" class="stat-val">6000</span></div>
+      <div class="stat-row"><span>Basin</span><span id="stat-basin" class="stat-val">0.8m</span></div>
+      <div class="stat-row"><span>Turbine</span><span id="stat-rpm" class="stat-val">0 RPM</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Top-Right Compact Control Panel -->
+<div id="panel-wrap" class="glass">
+  <div id="panel-header">
+    <div class="panel-title">
+      <span id="run-dot" class="status-dot"></span>
+      <span>Simulation Controls</span>
+    </div>
+    <button id="btn-collapse" class="collapse-btn" title="Toggle Panel">▾</button>
+  </div>
+
+  <div id="panel-body">
+    <!-- Playback & Burst Controls -->
+    <div class="btn-row cols-3">
+      <button id="btn-play" class="ui-btn active">⏸ Pause</button>
+      <button id="btn-reset" class="ui-btn">↺ Reset</button>
+      <button id="btn-dambreak" class="ui-btn amber">⚡ Dam Break</button>
+    </div>
+
+    <!-- Floodgate Section -->
+    <div class="gate-box">
+      <div class="sec-label" style="margin-bottom:4px;">
+        <span>Floodgate Aperture</span>
+        <span id="val-gate" class="slider-val" style="color:var(--accent-2);">45%</span>
+      </div>
+      <input id="sl-gate" class="amber-range" type="range" min="0" max="100" step="1" value="45" />
+      <div class="btn-row cols-3" style="margin-top:6px;">
+        <button class="ui-btn small" data-gate="0">Close 0%</button>
+        <button class="ui-btn small" data-gate="45">Half 45%</button>
+        <button class="ui-btn small" data-gate="100">Open 100%</button>
+      </div>
+    </div>
+
+    <!-- Fluid Presets -->
+    <div>
+      <div class="sec-label"><span>Fluid Presets</span></div>
+      <div class="presets-grid">
+        <button class="ui-btn preset-btn active" data-preset="water">
+          <span class="preset-swatch" style="background:#38bdf8;"></span>Clear Water
+        </button>
+        <button class="ui-btn preset-btn" data-preset="rapid">
+          <span class="preset-swatch" style="background:#7dd3fc;"></span>Turbulent Rapid
+        </button>
+        <button class="ui-btn preset-btn" data-preset="oil">
+          <span class="preset-swatch" style="background:#d97706;"></span>Heavy Oil
+        </button>
+        <button class="ui-btn preset-btn" data-preset="mercury">
+          <span class="preset-swatch" style="background:#cbd5e1;"></span>Liquid Mercury
+        </button>
+        <button class="ui-btn preset-btn" data-preset="tracer" style="grid-column: span 2;">
+          <span class="preset-swatch" style="background:#10b981;"></span>Bio-Luminescent Lab Tracer
+        </button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Real-Time Physics Parameters -->
+    <div class="slider-group">
+      <div class="sec-label"><span>Physics Properties</span></div>
+
+      <div class="slider-row">
+        <div class="slider-head"><span>Pump Inflow Rate</span><span id="val-inflow" class="slider-val">65%</span></div>
+        <input id="sl-inflow" type="range" min="0" max="100" step="1" value="65" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>Gravity</span><span id="val-gravity" class="slider-val">-9.8 m/s²</span></div>
+        <input id="sl-gravity" type="range" min="-20" max="-2" step="0.2" value="-9.8" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>Viscosity</span><span id="val-visc" class="slider-val">0.04</span></div>
+        <input id="sl-visc" type="range" min="0" max="0.75" step="0.01" value="0.04" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>Surface Tension</span><span id="val-tension" class="slider-val">0.45</span></div>
+        <input id="sl-tension" type="range" min="0" max="2.0" step="0.05" value="0.45" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>Turbulence / Vorticity</span><span id="val-vort" class="slider-val">0.85</span></div>
+        <input id="sl-vort" type="range" min="0" max="2.5" step="0.05" value="0.85" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>Pressure Stiffness</span><span id="val-press" class="slider-val">1.00</span></div>
+        <input id="sl-press" type="range" min="0.4" max="2.0" step="0.05" value="1.0" />
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- System Toggles & Time Scale -->
+    <div>
+      <div class="sec-label"><span>Flume Systems &amp; Time</span></div>
+      <div class="toggle-row" style="margin-bottom:5px;">
+        <button id="btn-recirc" class="ui-btn small active">♻ Recirculate: ON</button>
+        <button id="btn-turbine" class="ui-btn small active">⚙ Turbine: ON</button>
+        <button id="btn-glass" class="ui-btn small active">▭ Glass Walls: ON</button>
+        <button id="btn-caustics" class="ui-btn small active">✦ Caustics: ON</button>
+      </div>
+      <div class="btn-row cols-3">
+        <button class="ui-btn small" data-timescale="0.3">0.3× Slow</button>
+        <button class="ui-btn small" data-timescale="0.6">0.6× Half</button>
+        <button class="ui-btn small active" data-timescale="1.0">1.0× Real</button>
+      </div>
+    </div>
+
+    <!-- Quality Settings -->
+    <div>
+      <div class="sec-label"><span>Quality Preset</span><span id="val-qual" class="slider-val">Medium</span></div>
+      <div class="btn-row cols-4">
+        <button class="ui-btn small" data-quality="low">Low</button>
+        <button class="ui-btn small active" data-quality="medium">Med</button>
+        <button class="ui-btn small" data-quality="high">High</button>
+        <button class="ui-btn small" data-quality="ultra">Ultra</button>
+      </div>
+    </div>
+
+    <!-- Camera Presets -->
+    <div>
+      <div class="sec-label"><span>Camera Views</span></div>
+      <div class="btn-row cols-5">
+        <button class="ui-btn small active" data-cam="overview">Wide</button>
+        <button class="ui-btn small" data-cam="gate">Gate</button>
+        <button class="ui-btn small" data-cam="stairs">Stairs</button>
+        <button class="ui-btn small" data-cam="basin">Basin</button>
+        <button class="ui-btn small" data-cam="top">Top</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Interactive Mode Dock -->
+<div id="dock-wrap">
+  <div id="dock" class="glass">
+    <button class="tool-btn active" data-tool="orbit"><span class="kbd">1</span> Orbit</button>
+    <button class="tool-btn" data-tool="stir"><span class="kbd">2</span> Stir Fluid</button>
+    <button class="tool-btn" data-tool="spawn"><span class="kbd">3</span> Spawn Water</button>
+    <button class="tool-btn" data-tool="obstacle"><span class="kbd">4</span> Move Obstacles</button>
+  </div>
+  <div id="dock-hint">Left-Drag to orbit • Shift+Drag to stir fluid • Right-Drag to pan • Scroll to zoom</div>
+</div>
+
+<div id="error-banner">
+  <div class="error-box">
+    <h2>WebGL2 Initialization Error</h2>
+    <p id="error-msg">Unable to initialize 3D fluid simulation.</p>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ============================================================================
+// 1. SHARED FLUME ARCHITECTURE & GEOMETRY SPECIFICATION (SINGLE SOURCE OF TRUTH)
+// ============================================================================
+const FLUME = {
+  xMin: -5.80,
+  xMax:  5.80,
+  zMin: -1.75,
+  zMax:  1.75,
+  yMax:  7.20,
+
+  // Elevated reservoir
+  resEndX: -2.10,
+  resFloorY: 2.85,
+  resWallTopY: 5.55,
+
+  // Floodgate at x = -2.10
+  gateX: -2.10,
+  gateHalfThick: 0.11,
+  gateMaxLift: 1.95,
+  gateLeafHeight: 2.35,
+  bulkheadBottomY: 4.92,
+
+  // Upper Spillway Ramp: [-2.10, -0.10] from y=2.85 to y=1.95
+  rampStartX: -2.10,
+  rampEndX:   -0.10,
+  rampStartY:  2.85,
+  rampEndY:    1.95,
+
+  // Stepped Concrete Stairs: [-0.10, 2.40] (5 steps, dx=0.50, dy=0.30)
+  stairsStartX: -0.10,
+  stairCount: 5,
+  stairDx: 0.50,
+  stairDy: 0.30,
+  stairFirstTopY: 1.65,
+
+  // Lower Transition Apron: [2.40, 3.00] from y=0.45 to y=0.00
+  apronStartX: 2.40,
+  apronEndX:   3.00,
+  apronStartY: 0.45,
+
+  // Lower Collection Basin: [3.00, 5.80] floor y=0.00
+  basinEndWallTopY: 3.15,
+  sumpMinX: 4.85,
+  sumpMaxX: 5.72,
+
+  // Overhead inflow supply diffuser
+  nozzleX: -5.12,
+  nozzleY:  5.28,
+
+  // Flow-driven hydro turbine (dipped cleanly into the foot of the stair cascade)
+  turbineX: 2.66,
+  turbineY: 0.88,
+  turbineRadius: 0.58,
+  turbineHalfWidth: 1.35,
+  turbineBlades: 8
+};
+
+// Analytical floor height at any world X inside the flume
+function getFloorHeight(x) {
+  if (x <= FLUME.rampStartX) return FLUME.resFloorY;
+  if (x <= FLUME.rampEndX) {
+    const t = (x - FLUME.rampStartX) / (FLUME.rampEndX - FLUME.rampStartX);
+    return FLUME.rampStartY + t * (FLUME.rampEndY - FLUME.rampStartY);
+  }
+  const stairsEndX = FLUME.stairsStartX + FLUME.stairCount * FLUME.stairDx;
+  if (x < stairsEndX) {
+    const idx = Math.min(
+      FLUME.stairCount - 1,
+      Math.max(0, Math.floor((x - FLUME.stairsStartX) / FLUME.stairDx))
+    );
+    return FLUME.stairFirstTopY - idx * FLUME.stairDy;
+  }
+  if (x < FLUME.apronEndX) {
+    const t = (x - FLUME.apronStartX) / (FLUME.apronEndX - FLUME.apronStartX);
+    return FLUME.apronStartY * (1.0 - t);
+  }
+  return 0.0;
+}
+
+// ============================================================================
+// 2. QUALITY TIERS & FLUID PRESETS
+// ============================================================================
+const QUALITY_PRESETS = {
+  low: {
+    label: 'Low',
+    activeParticles: 2800,
+    maxParticles: 3400,
+    substeps: 1,
+    pbfIters: 2,
+    ssfrScale: 0.78,
+    blurIters: 2,
+    shadowSize: 1024,
+    maxSpray: 420
+  },
+  medium: {
+    label: 'Medium',
+    activeParticles: 4500,
+    maxParticles: 5400,
+    substeps: 1,
+    pbfIters: 3,
+    ssfrScale: 0.90,
+    blurIters: 3,
+    shadowSize: 2048,
+    maxSpray: 700
+  },
+  high: {
+    label: 'High',
+    activeParticles: 6400,
+    maxParticles: 7600,
+    substeps: 1,
+    pbfIters: 3,
+    ssfrScale: 1.0,
+    blurIters: 3,
+    shadowSize: 2048,
+    maxSpray: 1000
+  },
+  ultra: {
+    label: 'Ultra',
+    activeParticles: 8600,
+    maxParticles: 10200,
+    substeps: 1,
+    pbfIters: 4,
+    ssfrScale: 1.0,
+    blurIters: 4,
+    shadowSize: 2048,
+    maxSpray: 1400
+  }
+};
+
+const FLUID_PRESETS = {
+  water: {
+    name: 'Clear Water',
+    gravity: -9.8,
+    viscosity: 0.04,
+    surfaceTension: 0.45,
+    vorticity: 0.85,
+    pressure: 1.0,
+    inflow: 0.65,
+    absorption: [0.46, 0.13, 0.075],
+    scatter: [0.025, 0.16, 0.24],
+    sss: [0.14, 0.66, 0.88],
+    foamColor: [0.92, 0.97, 1.0],
+    f0: 0.026,
+    metallic: 0.0,
+    roughness: 0.035,
+    refraction: 0.062,
+    foamScale: 0.78,
+    causticsMult: 1.15,
+    emissive: 0.0
+  },
+  rapid: {
+    name: 'Turbulent Rapid',
+    gravity: -12.4,
+    viscosity: 0.015,
+    surfaceTension: 0.25,
+    vorticity: 1.85,
+    pressure: 1.25,
+    inflow: 0.92,
+    absorption: [0.40, 0.12, 0.07],
+    scatter: [0.05, 0.24, 0.34],
+    sss: [0.20, 0.78, 0.95],
+    foamColor: [0.95, 0.98, 1.0],
+    f0: 0.028,
+    metallic: 0.0,
+    roughness: 0.045,
+    refraction: 0.068,
+    foamScale: 1.15,
+    causticsMult: 1.2,
+    emissive: 0.0
+  },
+  oil: {
+    name: 'Heavy Oil',
+    gravity: -9.8,
+    viscosity: 0.52,
+    surfaceTension: 0.75,
+    vorticity: 0.20,
+    pressure: 0.95,
+    inflow: 0.55,
+    absorption: [0.38, 1.08, 2.95],
+    scatter: [0.22, 0.10, 0.014],
+    sss: [0.68, 0.32, 0.03],
+    foamColor: [0.78, 0.58, 0.28],
+    f0: 0.055,
+    metallic: 0.04,
+    roughness: 0.065,
+    refraction: 0.048,
+    foamScale: 0.18,
+    causticsMult: 0.32,
+    emissive: 0.0
+  },
+  mercury: {
+    name: 'Liquid Mercury',
+    gravity: -14.2,
+    viscosity: 0.08,
+    surfaceTension: 1.75,
+    vorticity: 0.35,
+    pressure: 1.35,
+    inflow: 0.58,
+    absorption: [6.0, 6.0, 6.0],
+    scatter: [0.05, 0.06, 0.075],
+    sss: [0.0, 0.0, 0.0],
+    foamColor: [0.85, 0.88, 0.94],
+    f0: 0.90,
+    metallic: 0.96,
+    roughness: 0.025,
+    refraction: 0.008,
+    foamScale: 0.0,
+    causticsMult: 0.0,
+    emissive: 0.0
+  },
+  tracer: {
+    name: 'Lab Tracer',
+    gravity: -9.8,
+    viscosity: 0.04,
+    surfaceTension: 0.50,
+    vorticity: 1.15,
+    pressure: 1.05,
+    inflow: 0.74,
+    absorption: [1.32, 0.13, 0.42],
+    scatter: [0.015, 0.30, 0.22],
+    sss: [0.10, 0.95, 0.72],
+    foamColor: [0.58, 0.98, 0.85],
+    f0: 0.03,
+    metallic: 0.0,
+    roughness: 0.035,
+    refraction: 0.062,
+    foamScale: 0.72,
+    causticsMult: 1.3,
+    emissive: 0.26
+  }
+};
+
+// Simulation state
+const state = {
+  paused: false,
+  quality: 'medium',
+  preset: 'water',
+  tool: 'orbit',
+  timeScale: 1.0,
+
+  gateTarget: 0.45,
+  gateOpening: 0.45,
+  inflowRate: 0.65,
+  recirculate: true,
+  turbineEnabled: true,
+  glassVisible: true,
+  causticsEnabled: true,
+
+  gravity: -9.8,
+  viscosity: 0.04,
+  surfaceTension: 0.45,
+  vorticity: 0.85,
+  pressure: 1.0,
+
+  turbineAngle: 0,
+  turbineOmega: 0,
+  basinDepth: 0.75,
+
+  // Optical properties (interpolated smoothly on preset changes)
+  opt: structuredClone(FLUID_PRESETS.water)
+};
+
+// Interactive Obstacles (shared by Three.js & physics!)
+const INITIAL_OBSTACLES = [
+  {
+    id: 'ramp_pier',
+    label: 'Ramp Splitter Pier',
+    type: 'cylinder',
+    x: -1.12, z: 0.0,
+    radius: 0.34, height: 1.38,
+    angle: 0,
+    baseY: getFloorHeight(-1.12)
+  },
+  {
+    id: 'stair_baffle',
+    label: 'Stair Chute Block',
+    type: 'box',
+    x: 1.15, z: 0.55,
+    hx: 0.24, hz: 0.44, height: 1.08,
+    angle: -0.26,
+    baseY: getFloorHeight(1.15)
+  },
+  {
+    id: 'basin_wedge',
+    label: 'Basin Deflector Block',
+    type: 'box',
+    x: 3.45, z: -0.58,
+    hx: 0.28, hz: 0.58, height: 1.48,
+    angle: 0.40,
+    baseY: 0.0
+  },
+  {
+    id: 'basin_pillar',
+    label: 'Basin Sensor Pylon',
+    type: 'cylinder',
+    x: 4.35, z: 0.66,
+    radius: 0.37, height: 1.62,
+    angle: 0,
+    baseY: 0.0
+  }
+];
+
+let obstacles = INITIAL_OBSTACLES.map(o => ({ ...o, vx: 0, vz: 0, mesh: null }));
+
+// ============================================================================
+// 3. PROCEDURAL PBR TEXTURES & STUDIO HDR ENVIRONMENT MAP
+// ============================================================================
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return [c, c.getContext('2d')];
+}
+
+function hash2(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function createConcreteTextures() {
+  const S = 512;
+  const [cCol, ctxC] = makeCanvas(S, S);
+  const [cBump, ctxB] = makeCanvas(S, S);
+  const [cRough, ctxR] = makeCanvas(S, S);
+
+  // Base industrial architectural concrete
+  ctxC.fillStyle = '#666e77';
+  ctxC.fillRect(0, 0, S, S);
+  ctxB.fillStyle = '#808080';
+  ctxB.fillRect(0, 0, S, S);
+  ctxR.fillStyle = '#c4c4c4';
+  ctxR.fillRect(0, 0, S, S);
+
+  // Broad mottled concrete blotches
+  for (let i = 0; i < 420; i++) {
+    const x = hash2(i, 1.3) * S;
+    const y = hash2(i, 7.9) * S;
+    const r = 14 + hash2(i, 3.7) * 58;
+    const v = 84 + Math.floor(hash2(i, 5.1) * 42);
+    const g = ctxC.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, `rgba(${v},${v+3},${v+7},0.15)`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctxC.fillStyle = g;
+    ctxC.beginPath(); ctxC.arc(x, y, r, 0, Math.PI * 2); ctxC.fill();
+
+    const rv = 150 + Math.floor(hash2(i, 9.2) * 85);
+    const gr = ctxR.createRadialGradient(x, y, 2, x, y, r);
+    gr.addColorStop(0, `rgba(${rv},${rv},${rv},0.22)`);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctxR.fillStyle = gr;
+    ctxR.beginPath(); ctxR.arc(x, y, r, 0, Math.PI * 2); ctxR.fill();
+  }
+
+  // Fine aggregate mineral grain
+  const imgC = ctxC.getImageData(0, 0, S, S);
+  const imgB = ctxB.getImageData(0, 0, S, S);
+  for (let i = 0; i < S * S; i++) {
+    const n = (hash2(i % S, Math.floor(i / S)) - 0.5) * 24;
+    const idx = i * 4;
+    imgC.data[idx]     = Math.max(0, Math.min(255, imgC.data[idx] + n));
+    imgC.data[idx + 1] = Math.max(0, Math.min(255, imgC.data[idx + 1] + n));
+    imgC.data[idx + 2] = Math.max(0, Math.min(255, imgC.data[idx + 2] + n));
+    const bn = Math.max(0, Math.min(255, 128 + n * 1.9));
+    imgB.data[idx] = imgB.data[idx + 1] = imgB.data[idx + 2] = bn;
+  }
+  ctxC.putImageData(imgC, 0, 0);
+  ctxB.putImageData(imgB, 0, 0);
+
+  // Horizontal & vertical formwork seams + tie-rod holes
+  ctxC.strokeStyle = 'rgba(26, 32, 38, 0.42)';
+  ctxC.lineWidth = 2;
+  ctxB.strokeStyle = 'rgba(30, 30, 30, 0.75)';
+  ctxB.lineWidth = 3;
+  for (let y = 128; y < S; y += 128) {
+    ctxC.beginPath(); ctxC.moveTo(0, y); ctxC.lineTo(S, y); ctxC.stroke();
+    ctxB.beginPath(); ctxB.moveTo(0, y); ctxB.lineTo(S, y); ctxB.stroke();
+  }
+  for (let x = 256; x < S; x += 256) {
+    ctxC.beginPath(); ctxC.moveTo(x, 0); ctxC.lineTo(x, S); ctxC.stroke();
+    ctxB.beginPath(); ctxB.moveTo(x, 0); ctxB.lineTo(x, S); ctxB.stroke();
+  }
+  // Formwork tie holes
+  for (let y = 64; y < S; y += 128) {
+    for (let x = 64; x < S; x += 128) {
+      ctxC.fillStyle = 'rgba(20, 24, 30, 0.55)';
+      ctxC.beginPath(); ctxC.arc(x, y, 4.5, 0, Math.PI * 2); ctxC.fill();
+      ctxB.fillStyle = '#202020';
+      ctxB.beginPath(); ctxB.arc(x, y, 5, 0, Math.PI * 2); ctxB.fill();
+    }
+  }
+  // Subtle downward water-streak weathering
+  for (let i = 0; i < 45; i++) {
+    const x = hash2(i, 19.1) * S;
+    const h = 80 + hash2(i, 23.4) * 260;
+    const g = ctxC.createLinearGradient(x, 0, x, h);
+    g.addColorStop(0, 'rgba(28, 38, 46, 0.16)');
+    g.addColorStop(1, 'rgba(28, 38, 46, 0.0)');
+    ctxC.fillStyle = g;
+    ctxC.fillRect(x, 0, 3 + hash2(i, 31.2) * 8, h);
+  }
+
+  const wrap = (tex, srgb) => {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    tex.anisotropy = 8;
+    if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+  return {
+    map: wrap(new THREE.CanvasTexture(cCol), true),
+    bumpMap: wrap(new THREE.CanvasTexture(cBump), false),
+    roughnessMap: wrap(new THREE.CanvasTexture(cRough), false)
+  };
+}
+
+function createSteelTextures() {
+  const S = 256;
+  const [cCol, ctxC] = makeCanvas(S, S);
+  const [cRough, ctxR] = makeCanvas(S, S);
+  ctxC.fillStyle = '#36414f';
+  ctxC.fillRect(0, 0, S, S);
+  ctxR.fillStyle = '#686868';
+  ctxR.fillRect(0, 0, S, S);
+
+  // Brushed anisotropic lines
+  for (let y = 0; y < S; y++) {
+    const v = 45 + Math.floor(hash2(y, 4.1) * 26);
+    ctxC.fillStyle = `rgba(${v},${v+8},${v+16},0.28)`;
+    ctxC.fillRect(0, y, S, 1);
+    const rv = 70 + Math.floor(hash2(y, 8.7) * 55);
+    ctxR.fillStyle = `rgba(${rv},${rv},${rv},0.35)`;
+    ctxR.fillRect(0, y, S, 1);
+  }
+  // Rivet line along edges
+  ctxC.fillStyle = 'rgba(180,200,220,0.35)';
+  for (let x = 16; x < S; x += 32) {
+    ctxC.beginPath(); ctxC.arc(x, 12, 2.6, 0, Math.PI * 2); ctxC.fill();
+    ctxC.beginPath(); ctxC.arc(x, S - 12, 2.6, 0, Math.PI * 2); ctxC.fill();
+  }
+
+  const map = new THREE.CanvasTexture(cCol);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  const roughnessMap = new THREE.CanvasTexture(cRough);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  return { map, roughnessMap };
+}
+
+function createHazardTexture() {
+  const [c, ctx] = makeCanvas(256, 64);
+  ctx.fillStyle = '#e5a00d';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = '#141920';
+  for (let x = -64; x < 320; x += 48) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0); ctx.lineTo(x + 24, 0);
+    ctx.lineTo(x - 16, 64); ctx.lineTo(x - 40, 64);
+    ctx.closePath(); ctx.fill();
+  }
+  // Subtle industrial scuffs
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  for (let i = 0; i < 80; i++) {
+    ctx.fillRect(hash2(i, 1) * 256, hash2(i, 2) * 64, 6, 1.5);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createFloorTextures() {
+  const S = 512;
+  const [c, ctx] = makeCanvas(S, S);
+  const [cr, ctxR] = makeCanvas(S, S);
+  ctx.fillStyle = '#1b222c';
+  ctx.fillRect(0, 0, S, S);
+  ctxR.fillStyle = '#707070';
+  ctxR.fillRect(0, 0, S, S);
+
+  for (let i = 0; i < 300; i++) {
+    const x = hash2(i, 2.2) * S, y = hash2(i, 6.4) * S, r = 18 + hash2(i, 4.7) * 55;
+    const v = 22 + Math.floor(hash2(i, 9.1) * 18);
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, `rgba(${v},${v+5},${v+10},0.22)`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+
+    const rv = 70 + Math.floor(hash2(i, 11.3) * 80);
+    const gr = ctxR.createRadialGradient(x, y, 1, x, y, r);
+    gr.addColorStop(0, `rgba(${rv},${rv},${rv},0.25)`);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctxR.fillStyle = gr;
+    ctxR.beginPath(); ctxR.arc(x, y, r, 0, Math.PI * 2); ctxR.fill();
+  }
+  // Expansion grid lines
+  ctx.strokeStyle = 'rgba(7, 10, 15, 0.75)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1.5, 1.5, S - 3, S - 3);
+  ctx.strokeStyle = 'rgba(130, 160, 195, 0.08)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(S / 2, 0); ctx.lineTo(S / 2, S);
+  ctx.moveTo(0, S / 2); ctx.lineTo(S, S / 2);
+  ctx.stroke();
+
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(14, 14);
+  map.anisotropy = 8;
+  map.colorSpace = THREE.SRGBColorSpace;
+  const roughnessMap = new THREE.CanvasTexture(cr);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(14, 14);
+  return { map, roughnessMap };
+}
+
+function createGlassMeasurementTexture() {
+  const W = 2048, H = 1024;
+  const [c, ctx] = makeCanvas(W, H);
+  ctx.clearRect(0, 0, W, H);
+
+  // Flume inner span x: [-5.8, +5.8] (11.6m), glass height y: [0.0, 5.65] (5.65m)
+  const xToPx = (x) => ((x - FLUME.xMin) / (FLUME.xMax - FLUME.xMin)) * W;
+  const yToPx = (y) => H - (y / 5.65) * H;
+
+  // Faint horizontal elevation grid across basin & reservoir
+  ctx.strokeStyle = 'rgba(215, 240, 255, 0.14)';
+  ctx.lineWidth = 1.5;
+  for (let m = 0.5; m <= 5.0; m += 0.5) {
+    const py = yToPx(m);
+    ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(W, py); ctx.stroke();
+  }
+
+  // Metric depth gauges at 3 stations (Reservoir, Mid-Stairs, Lower Basin)
+  const stations = [
+    { x: -4.9, yStart: 2.85, yEnd: 5.35, label: 'RESERVOIR HEAD (m)' },
+    { x:  4.95, yStart: 0.0, yEnd: 3.05, label: 'BASIN DEPTH (m)' }
+  ];
+  ctx.font = '700 22px monospace';
+  ctx.fillStyle = 'rgba(225, 245, 255, 0.65)';
+  ctx.strokeStyle = 'rgba(225, 245, 255, 0.62)';
+
+  for (const st of stations) {
+    const px = xToPx(st.x);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(px, yToPx(st.yStart));
+    ctx.lineTo(px, yToPx(st.yEnd));
+    ctx.stroke();
+
+    for (let dy = 0; dy <= st.yEnd - st.yStart + 0.01; dy += 0.25) {
+      const y = st.yStart + dy;
+      const py = yToPx(y);
+      const isMajor = Math.abs(dy % 0.5) < 0.02;
+      const tickW = isMajor ? 22 : 11;
+      ctx.lineWidth = isMajor ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px - tickW, py); ctx.lineTo(px + 4, py);
+      ctx.stroke();
+      if (isMajor && dy > 0.05) {
+        ctx.fillText(dy.toFixed(1) + 'm', px + 10, py + 7);
+      }
+    }
+    ctx.font = '700 18px sans-serif';
+    ctx.fillStyle = 'rgba(170, 222, 255, 0.55)';
+    ctx.fillText(st.label, px - 58, yToPx(st.yEnd) - 16);
+    ctx.font = '700 22px monospace';
+    ctx.fillStyle = 'rgba(225, 245, 255, 0.65)';
+  }
+
+  // Technical stencil markings along top bevel
+  ctx.font = '700 20px monospace';
+  ctx.fillStyle = 'rgba(195, 232, 255, 0.36)';
+  ctx.fillText('HYDRAULAB // OPTICAL FLUME SECTION A-04 // TEMPERED LOW-IRON ACRYLIC 40MM', 44, 42);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Rich Procedural Industrial Studio Environment Map (Equirectangular)
+function createStudioEnvTexture() {
+  const W = 1024, H = 512;
+  const [c, ctx] = makeCanvas(W, H);
+
+  // Industrial hall sky-to-floor vertical gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0.00, '#101a28'); // upper ceiling trusses
+  grad.addColorStop(0.28, '#1a293d'); // upper wall
+  grad.addColorStop(0.47, '#273d56'); // bright clerestory horizon
+  grad.addColorStop(0.51, '#182433'); // horizon band
+  grad.addColorStop(0.68, '#0f161f'); // lower lab walls
+  grad.addColorStop(1.00, '#090d13'); // dark lab floor
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle vertical steel hall columns
+  ctx.fillStyle = 'rgba(8, 12, 18, 0.45)';
+  for (let x = 0; x < W; x += 128) {
+    ctx.fillRect(x, 0, 14, H * 0.6);
+  }
+
+  // Overhead Bright Industrial LED High-Bay Light Strips (crucial for realistic water reflections!)
+  const drawLightPanel = (cx, cy, w, h, color, glowColor, glowR) => {
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, glowR);
+    g.addColorStop(0, glowColor);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - glowR, cy - glowR, glowR * 2, glowR * 2);
+    ctx.fillStyle = color;
+    ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+  };
+
+  // Main overhead LED strips across ceiling
+  for (let i = 0; i < 4; i++) {
+    const cx = 128 + i * 256;
+    drawLightPanel(cx, 72, 165, 22, '#ffffff', 'rgba(185, 228, 255, 0.55)', 120);
+    drawLightPanel(cx + 64, 148, 110, 14, '#e6f5ff', 'rgba(120, 195, 255, 0.35)', 85);
+  }
+  // Clerestory industrial skylight windows along horizon
+  for (let i = 0; i < 6; i++) {
+    const cx = 85 + i * 170;
+    drawLightPanel(cx, 212, 94, 30, '#bfe3ff', 'rgba(95, 175, 240, 0.28)', 90);
+  }
+  // Warm amber sodium work accent spots for cinematic color contrast
+  drawLightPanel(195, 245, 36, 18, '#ffd480', 'rgba(255, 168, 56, 0.42)', 85);
+  drawLightPanel(760, 242, 42, 18, '#ffd480', 'rgba(255, 168, 56, 0.38)', 85);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
+// ============================================================================
+// 4. GENUINE 3D POSITION-BASED FLUIDS (PBF) PHYSICS ENGINE + SPRAY SYSTEM
+// ============================================================================
+class FluidPhysics {
+  constructor(qualityKey) {
+    this.targetFluidVolume = 30.5; // Constant physical volume across all quality tiers!
+    this.setQuality(qualityKey, false);
+  }
+
+  setQuality(qualityKey, doInit = true) {
+    const q = QUALITY_PRESETS[qualityKey];
+    this.quality = q;
+    this.maxN = q.maxParticles;
+    this.activeN = q.activeParticles;
+
+    // Derive exact rest spacing & smoothing radius from constant volume invariant
+    const volPerP = this.targetFluidVolume / this.activeN;
+    this.spacing = Math.cbrt(volPerP);
+    this.h = this.spacing * 1.86;
+    this.h2 = this.h * this.h;
+    this.renderRadius = this.spacing * 1.22;
+
+    // 3D SPH Kernel normalization constants
+    const h = this.h;
+    this.poly6 = 315.0 / (64.0 * Math.PI * Math.pow(h, 9));
+    this.spikyGrad = -45.0 / (Math.PI * Math.pow(h, 6));
+    const dq = 0.25 * h;
+    const dqDiff = this.h2 - dq * dq;
+    this.invWdq = 1.0 / (this.poly6 * dqDiff * dqDiff * dqDiff);
+
+    // Exact discrete rest density on regular 3D cubic lattice of spacing d
+    let rho0 = 0;
+    for (let ix = -3; ix <= 3; ix++) {
+      for (let iy = -3; iy <= 3; iy++) {
+        for (let iz = -3; iz <= 3; iz++) {
+          const r2 = (ix * ix + iy * iy + iz * iz) * this.spacing * this.spacing;
+          if (r2 < this.h2) {
+            const diff = this.h2 - r2;
+            rho0 += this.poly6 * diff * diff * diff;
+          }
+        }
+      }
+    }
+    this.rho0 = rho0 * 0.97;
+    this.invRho0 = 1.0 / this.rho0;
+
+    // Compact Direct 3D Spatial Grid (100% L1-cache friendly, zero hash collisions)
+    this.gridMinX = FLUME.xMin - 0.3;
+    this.gridMinY = -0.3;
+    this.gridMinZ = FLUME.zMin - 0.3;
+    this.invCell = 1.0 / this.h;
+    this.nx = Math.ceil((FLUME.xMax - FLUME.xMin + 0.6) / this.h) + 1;
+    this.ny = Math.ceil((FLUME.yMax + 0.6) / this.h) + 1;
+    this.nz = Math.ceil((FLUME.zMax - FLUME.zMin + 0.6) / this.h) + 1;
+    this.numCells = this.nx * this.ny * this.nz;
+
+    // Zero-GC TypedArrays for fluid particles (SoA layout)
+    const N = this.maxN;
+    this.px = new Float32Array(N);
+    this.py = new Float32Array(N);
+    this.pz = new Float32Array(N);
+    this.ox = new Float32Array(N); // previous positions
+    this.oy = new Float32Array(N);
+    this.oz = new Float32Array(N);
+    this.vx = new Float32Array(N);
+    this.vy = new Float32Array(N);
+    this.vz = new Float32Array(N);
+    this.foam = new Float32Array(N);
+    this.dens = new Float32Array(N);
+    this.lambda = new Float32Array(N);
+    this.dx = new Float32Array(N);
+    this.dy = new Float32Array(N);
+    this.dz = new Float32Array(N);
+    this.wx = new Float32Array(N); // vorticity omega
+    this.wy = new Float32Array(N);
+    this.wz = new Float32Array(N);
+    this.wMag = new Float32Array(N);
+    this.nCount = new Int16Array(N);
+
+    // Scratch arrays for counting-sort spatial reordering (maximizes CPU cache hits!)
+    this.spx = new Float32Array(N);
+    this.spy = new Float32Array(N);
+    this.spz = new Float32Array(N);
+    this.sox = new Float32Array(N);
+    this.soy = new Float32Array(N);
+    this.soz = new Float32Array(N);
+    this.svx = new Float32Array(N);
+    this.svy = new Float32Array(N);
+    this.svz = new Float32Array(N);
+    this.sfoam = new Float32Array(N);
+
+    this.pCell = new Int32Array(N);
+    this.cellCount = new Int32Array(this.numCells);
+    this.cellStart = new Int32Array(this.numCells + 1);
+    this.cellWrite = new Int32Array(this.numCells);
+
+    // Compact cached neighbor list per particle (max 32 neighbors/particle with h=1.86d)
+    this.maxNbrPerP = 32;
+    this.nbrOff = new Int32Array(N + 1);
+    this.nbrIdx = new Int32Array(N * this.maxNbrPerP);
+    this.basinHist = new Int32Array(64);
+
+    // Secondary ballistic splash/mist droplet system
+    this.maxSpray = q.maxSpray;
+    this.spPos = new Float32Array(this.maxSpray * 3);
+    this.spVel = new Float32Array(this.maxSpray * 3);
+    this.spLife = new Float32Array(this.maxSpray);
+    this.spSize = new Float32Array(this.maxSpray);
+    this.sprayCursor = 0;
+
+    // Recirculation & spawning accumulators
+    this.recircAccum = 0;
+    this.spawnCursor = 0;
+    this.count = 0;
+
+    // Interactive force state
+    this.stirActive = false;
+    this.stirPos = new THREE.Vector3();
+    this.stirVel = new THREE.Vector3();
+
+    if (doInit) this.reset('default');
+  }
+
+  reset(mode = 'default') {
+    this.count = 0;
+    this.spLife.fill(0);
+    this.foam.fill(0);
+    state.turbineOmega = 0;
+
+    const d = this.spacing;
+    const pad = d * 0.65;
+    const jitter = d * 0.14;
+
+    if (mode === 'dambreak') {
+      // Pack 100% of particles tightly behind a freshly-released floodgate wall!
+      const x0 = FLUME.xMin + pad;
+      const x1 = FLUME.gateX - FLUME.gateHalfThick - pad;
+      const z0 = FLUME.zMin + pad;
+      const z1 = FLUME.zMax - pad;
+      const y0 = FLUME.resFloorY + pad;
+      const y1 = 5.45;
+      this._fillBox(x0, x1, y0, y1, z0, z1, d * 0.96, jitter, 0, 0, 0, this.activeN);
+      state.gateTarget = 1.0;
+      state.gateOpening = 0.04; // Snaps rapidly open for cinematic dam-break release!
+      return;
+    }
+
+    // Default live industrial showcase:
+    // 62% filling the elevated reservoir + 38% active pool & cascade in lower basin!
+    const resTarget = Math.floor(this.activeN * 0.62);
+    this._fillBox(
+      FLUME.xMin + pad, FLUME.gateX - FLUME.gateHalfThick - pad,
+      FLUME.resFloorY + pad, 5.15,
+      FLUME.zMin + pad, FLUME.zMax - pad,
+      d, jitter, 0.2, 0, 0, resTarget
+    );
+
+    // Initial active cascade sheet down ramp & stairs (instant visual motion!)
+    const cascadeTarget = Math.floor(this.activeN * 0.74);
+    for (let x = FLUME.rampStartX + 0.18; x < FLUME.apronEndX && this.count < cascadeTarget; x += d * 1.12) {
+      const fy = getFloorHeight(x);
+      for (let z = FLUME.zMin + pad * 1.4; z <= FLUME.zMax - pad * 1.4 && this.count < cascadeTarget; z += d * 1.12) {
+        for (let layer = 0; layer < 2 && this.count < cascadeTarget; layer++) {
+          const i = this.count++;
+          this.px[i] = x + (Math.random() - 0.5) * jitter;
+          this.py[i] = fy + pad + layer * d * 0.95;
+          this.pz[i] = z + (Math.random() - 0.5) * jitter;
+          this.ox[i] = this.px[i]; this.oy[i] = this.py[i]; this.oz[i] = this.pz[i];
+          this.vx[i] = 3.2; this.vy[i] = -0.8; this.vz[i] = 0;
+          this.foam[i] = 0.35;
+        }
+      }
+    }
+
+    // Lower collection basin accumulated pool
+    this._fillBox(
+      FLUME.apronEndX + 0.05, FLUME.xMax - pad,
+      pad, 1.35,
+      FLUME.zMin + pad, FLUME.zMax - pad,
+      d, jitter, 0.25, 0, 0, this.activeN
+    );
+  }
+
+  _fillBox(x0, x1, y0, y1, z0, z1, step, jitter, vx, vy, vz, limitCount) {
+    for (let y = y0; y <= y1 && this.count < limitCount; y += step) {
+      for (let x = x0; x <= x1 && this.count < limitCount; x += step) {
+        for (let z = z0; z <= z1 && this.count < limitCount; z += step) {
+          // Skip inside obstacles
+          if (this._pointInsideObstacle(x, y, z, step * 0.5)) continue;
+          const i = this.count++;
+          this.px[i] = x + (Math.random() - 0.5) * jitter;
+          this.py[i] = y + (Math.random() - 0.5) * jitter;
+          this.pz[i] = z + (Math.random() - 0.5) * jitter;
+          this.ox[i] = this.px[i]; this.oy[i] = this.py[i]; this.oz[i] = this.pz[i];
+          this.vx[i] = vx; this.vy[i] = vy; this.vz[i] = vz;
+          this.foam[i] = 0;
+        }
+      }
+    }
+  }
+
+  _pointInsideObstacle(x, y, z, pad) {
+    for (let k = 0; k < obstacles.length; k++) {
+      const o = obstacles[k];
+      if (y < o.baseY - 0.05 || y > o.baseY + o.height + pad) continue;
+      if (o.type === 'cylinder') {
+        const dx = x - o.x, dz = z - o.z;
+        const r = o.radius + pad;
+        if (dx * dx + dz * dz < r * r) return true;
+      } else {
+        const dx = x - o.x, dz = z - o.z;
+        const c = Math.cos(-o.angle), s = Math.sin(-o.angle);
+        const lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (Math.abs(lx) < o.hx + pad && Math.abs(lz) < o.hz + pad) return true;
+      }
+    }
+    return false;
+  }
+
+  spawnSpray(x, y, z, vx, vy, vz, size = 1.0) {
+    const idx = this.sprayCursor;
+    this.sprayCursor = (this.sprayCursor + 1) % this.maxSpray;
+    const i3 = idx * 3;
+    this.spPos[i3]     = x + (Math.random() - 0.5) * 0.08;
+    this.spPos[i3 + 1] = y + (Math.random() - 0.5) * 0.08;
+    this.spPos[i3 + 2] = z + (Math.random() - 0.5) * 0.08;
+    this.spVel[i3]     = vx + (Math.random() - 0.5) * 1.4;
+    this.spVel[i3 + 1] = vy + Math.random() * 1.4;
+    this.spVel[i3 + 2] = vz + (Math.random() - 0.5) * 1.4;
+    this.spLife[idx]   = 0.45 + Math.random() * 0.55;
+    this.spSize[idx]   = (0.65 + Math.random() * 0.75) * size;
+  }
+
+  // Spawn pressurized water jet from user mouse pointer
+  spawnJet(worldPos, dirVec, countToSpawn) {
+    const d = this.spacing;
+    for (let s = 0; s < countToSpawn; s++) {
+      let idx;
+      if (this.count < this.maxN) {
+        idx = this.count++;
+      } else {
+        // Gracefully recycle calmest sump particle in lower basin so jet never stalls
+        idx = this._findRecyclableBasinParticle();
+        if (idx < 0) idx = (this.spawnCursor++) % this.count;
+      }
+      const spread = d * 0.9;
+      const sx = Math.max(FLUME.xMin + 0.25, Math.min(FLUME.xMax - 0.25, worldPos.x + (Math.random() - 0.5) * spread));
+      const sy = Math.max(getFloorHeight(sx) + 0.22, Math.min(FLUME.yMax - 0.3, worldPos.y + (Math.random() - 0.5) * spread));
+      const sz = Math.max(FLUME.zMin + 0.22, Math.min(FLUME.zMax - 0.22, worldPos.z + (Math.random() - 0.5) * spread));
+      this.px[idx] = sx; this.py[idx] = sy; this.pz[idx] = sz;
+      this.ox[idx] = sx; this.oy[idx] = sy; this.oz[idx] = sz;
+      this.vx[idx] = dirVec.x + (Math.random() - 0.5) * 0.9;
+      this.vy[idx] = dirVec.y + (Math.random() - 0.5) * 0.9;
+      this.vz[idx] = dirVec.z + (Math.random() - 0.5) * 0.9;
+      this.foam[idx] = 0.55;
+    }
+  }
+
+  _findRecyclableBasinParticle() {
+    const N = this.count;
+    // Scan from rotating cursor to find deep calm sump particle
+    for (let tries = 0; tries < 96; tries++) {
+      const i = (this.spawnCursor++) % N;
+      if (this.px[i] > FLUME.sumpMinX - 0.45 && this.py[i] < 0.72) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  step(frameDt) {
+    const N = this.count;
+    if (N === 0) return;
+
+    const dtClamped = Math.min(frameDt, 0.025) * state.timeScale;
+    if (dtClamped <= 1e-5) return;
+
+    // Smoothly actuate floodgate toward target opening
+    const gateSpeed = Math.abs(state.gateTarget - state.gateOpening) > 0.35 ? 2.4 : 1.5;
+    const gDiff = state.gateTarget - state.gateOpening;
+    if (Math.abs(gDiff) > 0.0005) {
+      state.gateOpening += Math.sign(gDiff) * Math.min(Math.abs(gDiff), gateSpeed * dtClamped);
+    }
+
+    const substeps = this.quality.substeps;
+    const dt = dtClamped / substeps;
+
+    for (let s = 0; s < substeps; s++) {
+      this._substep(dt);
+    }
+
+    this._stepRecirculation(dtClamped);
+    this._stepSpray(dtClamped);
+  }
+
+  _stepRecirculation(dt) {
+    const N = this.count;
+    // Accurate hydrostatic basin fill depth via 92nd percentile vertical histogram of bulk basin fluid
+    const hist = this.basinHist;
+    hist.fill(0);
+    let basinParticles = 0;
+    let basinBulkCount = 0;
+    let resParticles = 0;
+    for (let i = 0; i < N; i++) {
+      const x = this.px[i];
+      if (x > FLUME.apronEndX - 0.1) {
+        basinParticles++;
+        if (this.nCount[i] >= 6 && this.py[i] < 3.2) {
+          const bin = Math.min(63, Math.max(0, (this.py[i] * 20) | 0));
+          hist[bin]++;
+          basinBulkCount++;
+        }
+      } else if (x < FLUME.gateX) {
+        resParticles++;
+      }
+    }
+    let measuredDepth = 0;
+    if (basinBulkCount > 20) {
+      const target = Math.floor(basinBulkCount * 0.92);
+      let acc = 0;
+      for (let b = 0; b < 64; b++) {
+        acc += hist[b];
+        if (acc >= target) {
+          measuredDepth = (b + 0.5) * 0.05;
+          break;
+        }
+      }
+    }
+    state.basinDepth = state.basinDepth * 0.88 + measuredDepth * 0.12;
+
+    if (!state.recirculate || state.inflowRate <= 0.01) return;
+
+    // Keep at least ~28% of water accumulated in the lower basin so it always looks deep & full!
+    const minBasinPool = Math.floor(N * 0.28);
+    const maxResPool = Math.floor(N * 0.68);
+    if (basinParticles <= minBasinPool || resParticles >= maxResPool) return;
+
+    const particlesPerSec = state.inflowRate * (N * 0.24);
+    this.recircAccum += particlesPerSec * dt;
+    const toMove = Math.min(Math.floor(this.recircAccum), basinParticles - minBasinPool, 36);
+    if (toMove <= 0) return;
+    this.recircAccum -= toMove;
+
+    let moved = 0;
+    const maxScan = Math.min(N, 700);
+    for (let k = 0; k < maxScan && moved < toMove; k++) {
+      const i = (this.spawnCursor++) % N;
+      if (this.px[i] > FLUME.sumpMinX - 0.65 && this.py[i] < 0.78) {
+        const nz = (Math.random() - 0.5) * 2.1;
+        this.px[i] = FLUME.nozzleX + (Math.random() - 0.5) * 0.20;
+        this.py[i] = FLUME.nozzleY - Math.random() * 0.16;
+        this.pz[i] = nz;
+        this.ox[i] = this.px[i]; this.oy[i] = this.py[i]; this.oz[i] = this.pz[i];
+        this.vx[i] = 0.75 + (Math.random() - 0.5) * 0.25;
+        this.vy[i] = -1.65 - Math.random() * 0.45;
+        this.vz[i] = (Math.random() - 0.5) * 0.2;
+        this.foam[i] = 0.22;
+        moved++;
+      }
+    }
+  }
+
+  _stepSpray(dt) {
+    const g = state.gravity * 0.92;
+    const drag = Math.exp(-0.55 * dt);
+    const maxS = this.maxSpray;
+    for (let i = 0; i < maxS; i++) {
+      const life = this.spLife[i];
+      if (life <= 0) continue;
+      const nl = life - dt;
+      this.spLife[i] = nl;
+      if (nl <= 0) continue;
+      const i3 = i * 3;
+      this.spVel[i3]     *= drag;
+      this.spVel[i3 + 1] = this.spVel[i3 + 1] * drag + g * dt;
+      this.spVel[i3 + 2] *= drag;
+      let x = this.spPos[i3] + this.spVel[i3] * dt;
+      let y = this.spPos[i3 + 1] + this.spVel[i3 + 1] * dt;
+      let z = this.spPos[i3 + 2] + this.spVel[i3 + 2] * dt;
+      if (z < FLUME.zMin + 0.06) { z = FLUME.zMin + 0.06; this.spVel[i3 + 2] *= -0.3; }
+      else if (z > FLUME.zMax - 0.06) { z = FLUME.zMax - 0.06; this.spVel[i3 + 2] *= -0.3; }
+      if (x < FLUME.xMin + 0.08) { x = FLUME.xMin + 0.08; this.spVel[i3] *= -0.3; }
+      else if (x > FLUME.xMax - 0.08) { x = FLUME.xMax - 0.08; this.spVel[i3] *= -0.3; }
+      const fy = getFloorHeight(x) + 0.04;
+      if (y < fy) { this.spLife[i] = 0; continue; }
+      this.spPos[i3] = x; this.spPos[i3 + 1] = y; this.spPos[i3 + 2] = z;
+    }
+  }
+
+  _substep(dt) {
+    const N = this.count;
+    const invDt = 1.0 / dt;
+    const g = state.gravity;
+    const px = this.px, py = this.py, pz = this.pz;
+    const ox = this.ox, oy = this.oy, oz = this.oz;
+    const vx = this.vx, vy = this.vy, vz = this.vz;
+    const foam = this.foam;
+
+    // 1. Predict positions with gravity + interactive mouse stirring impulse
+    const stirOn = this.stirActive;
+    const sx = this.stirPos.x, sy = this.stirPos.y, sz = this.stirPos.z;
+    const svx = this.stirVel.x, svy = this.stirVel.y, svz = this.stirVel.z;
+    const stirR2 = 1.45 * 1.45;
+
+    for (let i = 0; i < N; i++) {
+      ox[i] = px[i]; oy[i] = py[i]; oz[i] = pz[i];
+      vy[i] += g * dt;
+
+      if (stirOn) {
+        const dx = px[i] - sx, dy = py[i] - sy, dz = pz[i] - sz;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < stirR2) {
+          const fall = 1.0 - Math.sqrt(d2) / 1.45;
+          const f = fall * fall * 24.0 * dt;
+          // Push along mouse drag + slight upward swirl lift
+          vx[i] += (svx * 1.1 - dz * 1.8) * f;
+          vy[i] += (svy * 1.1 + 1.4) * f;
+          vz[i] += (svz * 1.1 + dx * 1.8) * f;
+          foam[i] = Math.min(1.0, foam[i] + fall * 0.16);
+        }
+      }
+
+      px[i] += vx[i] * dt;
+      py[i] += vy[i] * dt;
+      pz[i] += vz[i] * dt;
+    }
+
+    // Apply boundary projection before spatial binning so all particles stay cleanly in grid
+    this._solveBoundaries(dt, false);
+
+    // 2. Spatially Sort Particles into Compact 3D Grid (Counting Sort -> Contiguous Memory!)
+    const nx = this.nx, ny = this.ny, nz = this.nz;
+    const nyz = ny * nz;
+    const minX = this.gridMinX, minY = this.gridMinY, minZ = this.gridMinZ;
+    const invCell = this.invCell;
+    const cellCount = this.cellCount;
+    const cellStart = this.cellStart;
+    const cellWrite = this.cellWrite;
+    const pCell = this.pCell;
+
+    cellCount.fill(0);
+    for (let i = 0; i < N; i++) {
+      let cx = ((px[i] - minX) * invCell) | 0;
+      let cy = ((py[i] - minY) * invCell) | 0;
+      let cz = ((pz[i] - minZ) * invCell) | 0;
+      if (cx < 0) cx = 0; else if (cx >= nx) cx = nx - 1;
+      if (cy < 0) cy = 0; else if (cy >= ny) cy = ny - 1;
+      if (cz < 0) cz = 0; else if (cz >= nz) cz = nz - 1;
+      const cid = cx * nyz + cy * nz + cz;
+      pCell[i] = cid;
+      cellCount[cid]++;
+    }
+
+    let sum = 0;
+    for (let c = 0; c < this.numCells; c++) {
+      cellStart[c] = sum;
+      cellWrite[c] = sum;
+      sum += cellCount[c];
+    }
+    cellStart[this.numCells] = sum;
+
+    // Scatter particles into cache-coherent sorted order
+    const spx = this.spx, spy = this.spy, spz = this.spz;
+    const sox = this.sox, soy = this.soy, soz = this.soz;
+    const svxArr = this.svx, svyArr = this.svy, svzArr = this.svz;
+    const sfoam = this.sfoam;
+    for (let i = 0; i < N; i++) {
+      const dst = cellWrite[pCell[i]]++;
+      spx[dst] = px[i]; spy[dst] = py[i]; spz[dst] = pz[i];
+      sox[dst] = ox[i]; soy[dst] = oy[i]; soz[dst] = oz[i];
+      svxArr[dst] = vx[i]; svyArr[dst] = vy[i]; svzArr[dst] = vz[i];
+      sfoam[dst] = foam[i];
+    }
+    // Copy back (fast native memcpy via TypedArray.set)
+    px.set(spx.subarray(0, N)); py.set(spy.subarray(0, N)); pz.set(spz.subarray(0, N));
+    ox.set(sox.subarray(0, N)); oy.set(soy.subarray(0, N)); oz.set(soz.subarray(0, N));
+    vx.set(svxArr.subarray(0, N)); vy.set(svyArr.subarray(0, N)); vz.set(svzArr.subarray(0, N));
+    foam.set(sfoam.subarray(0, N));
+
+    // 3. Build Compact Neighbor List (9 contiguous Z-slices per particle instead of 27 loops!)
+    const h = this.h, h2 = this.h2;
+    const nbrOff = this.nbrOff, nbrIdx = this.nbrIdx;
+    const maxNbr = this.maxNbrPerP;
+    const nCount = this.nCount;
+    let ptr = 0;
+
+    for (let i = 0; i < N; i++) {
+      nbrOff[i] = ptr;
+      const xi = px[i], yi = py[i], zi = pz[i];
+      let cx = ((xi - minX) * invCell) | 0;
+      let cy = ((yi - minY) * invCell) | 0;
+      let cz = ((zi - minZ) * invCell) | 0;
+      if (cx < 0) cx = 0; else if (cx >= nx) cx = nx - 1;
+      if (cy < 0) cy = 0; else if (cy >= ny) cy = ny - 1;
+      if (cz < 0) cz = 0; else if (cz >= nz) cz = nz - 1;
+
+      const x0 = cx > 0 ? cx - 1 : 0, x1 = cx + 1 < nx ? cx + 1 : nx - 1;
+      const y0 = cy > 0 ? cy - 1 : 0, y1 = cy + 1 < ny ? cy + 1 : ny - 1;
+      const z0 = cz > 0 ? cz - 1 : 0, z1 = cz + 1 < nz ? cz + 1 : nz - 1;
+
+      const limit = ptr + maxNbr;
+      let cnt = 0;
+      outer:
+      for (let gx = x0; gx <= x1; gx++) {
+        const baseX = gx * nyz;
+        for (let gy = y0; gy <= y1; gy++) {
+          const baseXY = baseX + gy * nz;
+          const jStart = cellStart[baseXY + z0];
+          const jEnd   = cellStart[baseXY + z1 + 1];
+          for (let j = jStart; j < jEnd; j++) {
+            if (j === i) continue;
+            const ddx = xi - px[j];
+            const ddy = yi - py[j];
+            const ddz = zi - pz[j];
+            if (ddx * ddx + ddy * ddy + ddz * ddz < h2) {
+              nbrIdx[ptr++] = j;
+              cnt++;
+              if (ptr >= limit) break outer;
+            }
+          }
+        }
+      }
+      nCount[i] = cnt;
+    }
+    nbrOff[N] = ptr;
+
+    // 4. PBF Incompressibility Solver Iterations + Tensile/Surface Tension Correction
+    const poly6 = this.poly6;
+    const spiky = this.spikyGrad;
+    const invRho0 = this.invRho0;
+    const selfW = poly6 * h2 * h2 * h2;
+    const invWdq = this.invWdq;
+    const lambda = this.lambda;
+    const dens = this.dens;
+    const ddxArr = this.dx, ddyArr = this.dy, ddzArr = this.dz;
+
+    // Pressure stiffness controls relaxation CFM epsilon & dimensionally-correct tensile s_corr
+    const pressScale = state.pressure;
+    const epsCFM = 48.0 / Math.max(0.35, pressScale);
+    const kScorr = (0.000045 + state.surfaceTension * 0.000055);
+    const maxStep = 0.22 * h;
+    const maxStep2 = maxStep * maxStep;
+    const iters = this.quality.pbfIters;
+
+    for (let iter = 0; iter < iters; iter++) {
+      // 4a. Compute density rho_i and Lagrange multiplier lambda_i
+      for (let i = 0; i < N; i++) {
+        const xi = px[i], yi = py[i], zi = pz[i];
+        let rho = selfW;
+        let gradSum2 = 0;
+        let gix = 0, giy = 0, giz = 0;
+        const n0 = nbrOff[i], n1 = nbrOff[i + 1];
+
+        for (let p = n0; p < n1; p++) {
+          const j = nbrIdx[p];
+          const rx = xi - px[j], ry = yi - py[j], rz = zi - pz[j];
+          const r2 = rx * rx + ry * ry + rz * rz;
+          if (r2 < h2 && r2 > 1e-10) {
+            const diff = h2 - r2;
+            rho += poly6 * diff * diff * diff;
+            const r = Math.sqrt(r2);
+            const hmr = h - r;
+            const gMag = (spiky * hmr * hmr / r) * invRho0;
+            const gx = gMag * rx, gy = gMag * ry, gz = gMag * rz;
+            gix += gx; giy += gy; giz += gz;
+            gradSum2 += gx * gx + gy * gy + gz * gz;
+          }
+        }
+        dens[i] = rho;
+        const C = rho * invRho0 - 1.0;
+        if (C > 0.0) {
+          gradSum2 += gix * gix + giy * giy + giz * giz;
+          lambda[i] = -C / (gradSum2 + epsCFM);
+        } else {
+          lambda[i] = 0.0;
+        }
+      }
+
+      // 4b. Compute position correction deltaP (pressure + dimensionally-bounded s_corr)
+      for (let i = 0; i < N; i++) {
+        const xi = px[i], yi = py[i], zi = pz[i];
+        const li = lambda[i];
+        let sxp = 0, syp = 0, szp = 0;
+        const n0 = nbrOff[i], n1 = nbrOff[i + 1];
+
+        for (let p = n0; p < n1; p++) {
+          const j = nbrIdx[p];
+          const rx = xi - px[j], ry = yi - py[j], rz = zi - pz[j];
+          const r2 = rx * rx + ry * ry + rz * rz;
+          if (r2 < h2 && r2 > 1e-10) {
+            const r = Math.sqrt(r2);
+            const diff = h2 - r2;
+            let wRatio = (poly6 * diff * diff * diff) * invWdq;
+            if (wRatio > 1.0) wRatio = 1.0;
+            const w2 = wRatio * wRatio;
+            const scorr = -kScorr * w2 * w2;
+            const hmr = h - r;
+            const factor = (li + lambda[j] + scorr) * (spiky * hmr * hmr / r) * invRho0;
+            sxp += factor * rx;
+            syp += factor * ry;
+            szp += factor * rz;
+          }
+        }
+        const m2 = sxp * sxp + syp * syp + szp * szp;
+        if (m2 > maxStep2) {
+          const sc = maxStep / Math.sqrt(m2);
+          sxp *= sc; syp *= sc; szp *= sc;
+        }
+        ddxArr[i] = sxp; ddyArr[i] = syp; ddzArr[i] = szp;
+      }
+
+      for (let i = 0; i < N; i++) {
+        px[i] += ddxArr[i];
+        py[i] += ddyArr[i];
+        pz[i] += ddzArr[i];
+      }
+
+      // Project boundaries inside solver loop for true hydrostatic pressure against floodgate & walls!
+      this._solveBoundaries(dt, iter === iters - 1);
+    }
+
+    // 5. Update velocities from position change (with mild aerodynamic drag on stray fast spray)
+    const vMax = 10.5;
+    const vMax2 = vMax * vMax;
+    for (let i = 0; i < N; i++) {
+      let nvx = (px[i] - ox[i]) * invDt;
+      let nvy = (py[i] - oy[i]) * invDt;
+      let nvz = (pz[i] - oz[i]) * invDt;
+      const vm2 = nvx * nvx + nvy * nvy + nvz * nvz;
+      if (vm2 > vMax2) {
+        const sc = vMax / Math.sqrt(vm2);
+        nvx *= sc; nvy *= sc; nvz *= sc;
+      }
+      vx[i] = nvx; vy[i] = nvy; vz[i] = nvz;
+    }
+
+    // 6. Normalized Akinci Cohesion + XSPH Viscosity + Vorticity Confinement + Realistic Foam
+    const viscC = state.viscosity;
+    const tensionC = state.surfaceTension;
+    const vortC = state.vorticity;
+    const wx = this.wx, wy = this.wy, wz = this.wz, wMag = this.wMag;
+
+    const foamDecay = Math.exp(-1.55 * dt);
+    const halfH = 0.52 * h;
+    const invHalfH = 1.0 / (h - halfH);
+    const cohStrength = tensionC * 3.2 * dt;
+
+    for (let i = 0; i < N; i++) {
+      const xi = px[i], yi = py[i], zi = pz[i];
+      const vxi = vx[i], vyi = vy[i], vzi = vz[i];
+      let xsphX = 0, xsphY = 0, xsphZ = 0;
+      let cohX = 0, cohY = 0, cohZ = 0, cohW = 0;
+      let omX = 0, omY = 0, omZ = 0;
+      let shear2Sum = 0;
+      let wSum = 0;
+      const n0 = nbrOff[i], n1 = nbrOff[i + 1];
+
+      for (let p = n0; p < n1; p++) {
+        const j = nbrIdx[p];
+        const rx = xi - px[j], ry = yi - py[j], rz = zi - pz[j];
+        const r2 = rx * rx + ry * ry + rz * rz;
+        if (r2 < h2 && r2 > 1e-10) {
+          const diff = h2 - r2;
+          const w = poly6 * diff * diff * diff;
+          const dvx = vx[j] - vxi, dvy = vy[j] - vyi, dvz = vz[j] - vzi;
+
+          xsphX += dvx * w;
+          xsphY += dvy * w;
+          xsphZ += dvz * w;
+          wSum += w;
+          shear2Sum += dvx * dvx + dvy * dvy + dvz * dvz;
+
+          if (vortC > 0.05 || tensionC > 0.04) {
+            const r = Math.sqrt(r2);
+            if (vortC > 0.05) {
+              const hmr = h - r;
+              const gm = spiky * hmr * hmr / r;
+              const gx = gm * rx, gy = gm * ry, gz = gm * rz;
+              omX += dvy * gz - dvz * gy;
+              omY += dvz * gx - dvx * gz;
+              omZ += dvx * gy - dvy * gx;
+            }
+            if (tensionC > 0.04 && r > halfH) {
+              const t = (r - halfH) * invHalfH;
+              const cW = t * (1.0 - t) * 4.0;
+              const invR = cW / r;
+              cohX -= rx * invR;
+              cohY -= ry * invR;
+              cohZ -= rz * invR;
+              cohW += cW;
+            }
+          }
+        }
+      }
+
+      // Normalize both XSPH viscosity and surface tension cohesion cleanly so zero energy explodes
+      let dvxOut = 0, dvyOut = 0, dvzOut = 0;
+      if (wSum > 1e-6 && viscC > 0.001) {
+        const kV = Math.min(0.82, viscC * 1.12);
+        const invW = kV / (wSum + selfW * 0.35);
+        dvxOut += xsphX * invW;
+        dvyOut += xsphY * invW;
+        dvzOut += xsphZ * invW;
+      }
+      if (cohW > 0.01 && tensionC > 0.04) {
+        const invC = cohStrength / Math.max(cohW, 3.5);
+        dvxOut += cohX * invC;
+        dvyOut += cohY * invC;
+        dvzOut += cohZ * invC;
+      }
+      ddxArr[i] = dvxOut; ddyArr[i] = dvyOut; ddzArr[i] = dvzOut;
+
+      wx[i] = omX; wy[i] = omY; wz[i] = omZ;
+      wMag[i] = vortC > 0.05 ? Math.sqrt(omX * omX + omY * omY + omZ * omZ) : 0;
+
+      // Physically restrained whitewater aeration: calm water stays crystal clear (foam=0);
+      // rapid cascades, high velocity shear & plunges build natural localized whitewater!
+      const speed2 = vxi * vxi + vyi * vyi + vzi * vzi;
+      const rmsShear = nCount[i] > 0 ? Math.sqrt(shear2Sum / nCount[i]) : 0;
+      const speed = Math.sqrt(speed2);
+      const aeration = Math.max(0, rmsShear - 1.55) * 0.22 + Math.max(0, speed - 4.1) * 0.14;
+      let nf = foam[i] * foamDecay + aeration * dt * 1.45;
+      if (nf > 0.92) nf = 0.92;
+      foam[i] = nf;
+
+      // Subtle, fine sparkling splash droplets ONLY at energetic plunging crests!
+      if (state.opt.foamScale > 0.1 && nCount[i] < 7 && speed > 4.6 && yi < 4.5 && Math.random() < 0.006 * state.opt.foamScale) {
+        this.spawnSpray(xi, yi, zi, vxi * 0.65, Math.min(2.2, Math.max(vyi * 0.45, 0.5)), vzi * 0.65, 0.65);
+      }
+    }
+
+    // Apply XSPH + Surface Tension velocity deltas
+    for (let i = 0; i < N; i++) {
+      vx[i] += ddxArr[i];
+      vy[i] += ddyArr[i];
+      vz[i] += ddzArr[i];
+    }
+
+    // 6b. Bounded Vorticity Confinement (scale-invariant, restores swirls without blasting water upward!)
+    if (vortC > 0.05) {
+      const epsVort = vortC * (this.invRho0 * 0.016) * dt;
+      const maxVortImpulse = 0.055;
+      const maxVort2 = maxVortImpulse * maxVortImpulse;
+      for (let i = 0; i < N; i++) {
+        const omi = wMag[i];
+        if (omi < 10.0) continue;
+        const xi = px[i], yi = py[i], zi = pz[i];
+        let etax = 0, etay = 0, etaz = 0;
+        const n0 = nbrOff[i], n1 = nbrOff[i + 1];
+        for (let p = n0; p < n1; p++) {
+          const j = nbrIdx[p];
+          const rx = xi - px[j], ry = yi - py[j], rz = zi - pz[j];
+          const r2 = rx * rx + ry * ry + rz * rz;
+          if (r2 < h2 && r2 > 1e-10) {
+            const r = Math.sqrt(r2);
+            const hmr = h - r;
+            const gm = (wMag[j] - omi) * (spiky * hmr * hmr / r);
+            etax += gm * rx; etay += gm * ry; etaz += gm * rz;
+          }
+        }
+        const etaLen = Math.sqrt(etax * etax + etay * etay + etaz * etaz);
+        if (etaLen > 1e-4) {
+          const invE = 1.0 / etaLen;
+          const nxv = etax * invE, nyv = etay * invE, nzv = etaz * invE;
+          let fx = (nyv * wz[i] - nzv * wy[i]) * epsVort;
+          let fy = (nzv * wx[i] - nxv * wz[i]) * epsVort;
+          let fz = (nxv * wy[i] - nyv * wx[i]) * epsVort;
+          const fm2 = fx * fx + fy * fy + fz * fz;
+          if (fm2 > maxVort2) {
+            const sc = maxVortImpulse / Math.sqrt(fm2);
+            fx *= sc; fy *= sc; fz *= sc;
+          }
+          vx[i] += fx; vy[i] += fy; vz[i] += fz;
+        }
+      }
+    }
+
+    // 7. Update hydro-turbine angular dynamics (realistic industrial wheel inertia & 20-60 RPM range)
+    if (state.turbineEnabled) {
+      state.turbineOmega *= Math.exp(-0.92 * dt);
+      state.turbineOmega = Math.max(-6.4, Math.min(6.4, state.turbineOmega));
+      state.turbineAngle += state.turbineOmega * dt;
+    } else {
+      state.turbineOmega *= Math.exp(-3.5 * dt);
+    }
+  }
+
+  _solveBoundaries(dt, emitImpacts) {
+    const N = this.count;
+    const px = this.px, py = this.py, pz = this.pz;
+    const ox = this.ox, oy = this.oy, oz = this.oz;
+    const foam = this.foam;
+
+    const r = this.spacing * 0.48;
+    const xMin = FLUME.xMin + r, xMax = FLUME.xMax - r;
+    const zMin = FLUME.zMin + r, zMax = FLUME.zMax - r;
+    const yMax = FLUME.yMax - r;
+
+    // Floodgate leaf vertical bounds
+    const gateMinX = FLUME.gateX - FLUME.gateHalfThick - r;
+    const gateMaxX = FLUME.gateX + FLUME.gateHalfThick + r;
+    const gateBotY = FLUME.resFloorY + state.gateOpening * FLUME.gateMaxLift;
+    const gateTopY = gateBotY + FLUME.gateLeafHeight;
+    const bulkBotY = FLUME.bulkheadBottomY - r;
+
+    // Ramp slope constants
+    const rampLen = FLUME.rampEndX - FLUME.rampStartX;
+    const rampDy  = FLUME.rampEndY - FLUME.rampStartY; // negative
+    const rampNormLen = Math.hypot(rampDy, rampLen);
+    const rampNx = -rampDy / rampNormLen; // positive (+X)
+    const rampNy =  rampLen / rampNormLen; // positive (+Y)
+
+    // Apron slope constants
+    const apronLen = FLUME.apronEndX - FLUME.apronStartX;
+    const apronDy  = -FLUME.apronStartY;
+    const apronNormLen = Math.hypot(apronDy, apronLen);
+    const apronNx = -apronDy / apronNormLen;
+    const apronNy =  apronLen / apronNormLen;
+
+    const stairsStartX = FLUME.stairsStartX;
+    const stairDx = FLUME.stairDx;
+    const stairDy = FLUME.stairDy;
+    const stairsEndX = stairsStartX + FLUME.stairCount * stairDx;
+
+    // Turbine constants
+    const turbOn = state.turbineEnabled;
+    const tX = FLUME.turbineX, tY = FLUME.turbineY;
+    const tR = FLUME.turbineRadius + r;
+    const tR2 = tR * tR;
+    const tHW = FLUME.turbineHalfWidth;
+    const tAngle = state.turbineAngle;
+    const tBlades = FLUME.turbineBlades;
+    const bladeStep = (Math.PI * 2) / tBlades;
+    let torqueAccum = 0;
+
+    // Wall friction damping (slight surface drag)
+    const friction = 0.03 + state.viscosity * 0.14;
+
+    for (let i = 0; i < N; i++) {
+      let x = px[i], y = py[i], z = pz[i];
+      let impacted = 0;
+
+      // Outer glass & concrete containment walls
+      if (x < xMin) { x = xMin; impacted = Math.max(impacted, Math.abs(ox[i] - xMin)); }
+      else if (x > xMax) { x = xMax; impacted = Math.max(impacted, Math.abs(ox[i] - xMax)); }
+
+      if (z < zMin) { z = zMin; }
+      else if (z > zMax) { z = zMax; }
+      // Keep fluid cleanly within the flume's transparent observation wall envelope
+      const localCeil = x < FLUME.gateX + 0.1 ? 5.44 : 3.40;
+      if (y > localCeil) { y = localCeil; oy[i] = Math.max(oy[i], y); }
+
+      // Floodgate bulkhead (fixed wall above sluice slot)
+      if (x > gateMinX && x < gateMaxX && y > bulkBotY) {
+        const dL = x - gateMinX, dR = gateMaxX - x, dB = y - bulkBotY;
+        if (dB < dL && dB < dR) { y = bulkBotY; }
+        else if (dL < dR) { x = gateMinX; }
+        else { x = gateMaxX; }
+      }
+
+      // Controllable Sliding Floodgate Leaf
+      if (x > gateMinX && x < gateMaxX && y > gateBotY - r && y < gateTopY + r) {
+        const dL = x - gateMinX;
+        const dR = gateMaxX - x;
+        const dB = y - (gateBotY - r);
+        const dT = (gateTopY + r) - y;
+        const m = Math.min(dL, dR, dB, dT);
+        if (m === dL) { x = gateMinX; }
+        else if (m === dR) { x = gateMaxX; }
+        else if (m === dB) { y = gateBotY - r; }
+        else { y = gateTopY + r; }
+      }
+
+      // Flume Floor Profile (Reservoir, Upper Ramp, 5 Concrete Stairs, Lower Apron, Basin)
+      if (x <= FLUME.rampStartX) {
+        const fy = FLUME.resFloorY + r;
+        if (y < fy) {
+          y = fy;
+          ox[i] += (x - ox[i]) * friction;
+        }
+      } else if (x <= FLUME.rampEndX) {
+        // Exact perpendicular projection off angled upper spillway ramp
+        const t = (x - FLUME.rampStartX) / rampLen;
+        const surfY = FLUME.rampStartY + t * rampDy;
+        const signedDist = (y - surfY) * rampNy;
+        if (signedDist < r) {
+          const pen = r - signedDist;
+          x += rampNx * pen;
+          y += rampNy * pen;
+          impacted = Math.max(impacted, pen);
+        }
+      } else if (x < stairsEndX) {
+        // 5-Step Concrete Stairs (resolve top tread vs vertical riser cleanly!)
+        const idx = Math.min(FLUME.stairCount - 1, Math.max(0, ((x - stairsStartX) / stairDx) | 0));
+        const stepTop = FLUME.stairFirstTopY - idx * stairDy + r;
+        const stepFrontX = stairsStartX + (idx + 1) * stairDx + r;
+        if (y < stepTop) {
+          const penY = stepTop - y;
+          const penX = stepFrontX - x;
+          // Resolve against riser face if particle hit side of a step, else push up onto tread
+          if (penX < penY && idx < FLUME.stairCount - 1 && x > stairsStartX + (idx + 0.5) * stairDx) {
+            x = stepFrontX;
+            impacted = Math.max(impacted, penX);
+          } else {
+            y = stepTop;
+            impacted = Math.max(impacted, penY * 1.4);
+          }
+        }
+      } else if (x < FLUME.apronEndX) {
+        const t = (x - FLUME.apronStartX) / apronLen;
+        const surfY = FLUME.apronStartY * (1.0 - t);
+        const signedDist = (y - surfY) * apronNy;
+        if (signedDist < r) {
+          const pen = r - signedDist;
+          x += apronNx * pen;
+          y += apronNy * pen;
+          impacted = Math.max(impacted, pen);
+        }
+      } else {
+        // Lower Collection Basin floor
+        if (y < r) {
+          y = r;
+          ox[i] += (x - ox[i]) * friction;
+        }
+      }
+
+      // Interactive Movable Obstacles (Cylinders & Rotated Boxes)
+      for (let k = 0; k < obstacles.length; k++) {
+        const o = obstacles[k];
+        const topY = o.baseY + o.height + r;
+        if (y > topY || y < o.baseY - 0.15) continue;
+
+        if (o.type === 'cylinder') {
+          const dx = x - o.x, dz = z - o.z;
+          const dist2 = dx * dx + dz * dz;
+          const rad = o.radius + r;
+          if (dist2 < rad * rad) {
+            const dist = Math.sqrt(dist2) || 0.0001;
+            const penSide = rad - dist;
+            const penTop = topY - y;
+            if (penTop < penSide && y > o.baseY + o.height - 0.25) {
+              y = topY;
+            } else {
+              const nxo = dx / dist, nzo = dz / dist;
+              x = o.x + nxo * rad;
+              z = o.z + nzo * rad;
+              // Transfer obstacle drag motion into fluid!
+              ox[i] -= o.vx * dt * 0.4;
+              oz[i] -= o.vz * dt * 0.4;
+              impacted = Math.max(impacted, penSide * 1.8);
+            }
+          }
+        } else {
+          // Rotated box in XZ plane
+          const dx = x - o.x, dz = z - o.z;
+          const c = Math.cos(-o.angle), s = Math.sin(-o.angle);
+          const lx = dx * c - dz * s;
+          const lz = dx * s + dz * c;
+          const hx = o.hx + r, hz = o.hz + r;
+          if (Math.abs(lx) < hx && Math.abs(lz) < hz) {
+            const penX = hx - Math.abs(lx);
+            const penZ = hz - Math.abs(lz);
+            const penTop = topY - y;
+            if (penTop < penX && penTop < penZ && y > o.baseY + o.height - 0.25) {
+              y = topY;
+            } else {
+              let nlx = lx, nlz = lz;
+              if (penX < penZ) nlx = lx >= 0 ? hx : -hx;
+              else nlz = lz >= 0 ? hz : -hz;
+              // Transform back to world space
+              x = o.x + nlx * c + nlz * s;
+              z = o.z - nlx * s + nlz * c;
+              ox[i] -= o.vx * dt * 0.4;
+              oz[i] -= o.vz * dt * 0.4;
+              impacted = Math.max(impacted, Math.min(penX, penZ) * 1.8);
+            }
+          }
+        }
+      }
+
+      // Dynamic Flow-Driven Industrial Hydro-Turbine Paddle Wheel
+      if (turbOn && Math.abs(z) < tHW) {
+        const dx = x - tX, dy = y - tY;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < tR2 && d2 > 0.001) {
+          const dist = Math.sqrt(d2);
+          // Central solid hub axle
+          const hubR = 0.16 + r;
+          if (dist < hubR) {
+            x = tX + (dx / dist) * hubR;
+            y = tY + (dy / dist) * hubR;
+          } else {
+            // Check angular proximity to nearest steel paddle blade
+            let ang = Math.atan2(dy, dx) - tAngle;
+            ang = ((ang % bladeStep) + bladeStep) % bladeStep;
+            const dAng = ang > bladeStep * 0.5 ? ang - bladeStep : ang;
+            const perpDist = dAng * dist;
+            const bladeThick = 0.055 + r * 0.65;
+            if (Math.abs(perpDist) < bladeThick) {
+              // Tangential unit vector (counter-clockwise)
+              const tx = -dy / dist, ty = dx / dist;
+              const sign = perpDist >= 0 ? 1 : -1;
+              const push = bladeThick - Math.abs(perpDist);
+              x += tx * sign * push * 0.72;
+              y += ty * sign * push * 0.72;
+
+              // Fluid-to-turbine tangential impulse coupling (responsive 25-55 RPM waterwheel!)
+              const pvx = (x - ox[i]) / dt;
+              const pvy = (y - oy[i]) / dt;
+              const vTanFluid = pvx * tx + pvy * ty;
+              const vTanBlade = state.turbineOmega * dist;
+              const relTan = vTanFluid - vTanBlade;
+              torqueAccum += relTan * dist * 0.0024;
+
+              // Blade gently redirects water forward along rotation
+              ox[i] -= tx * vTanBlade * dt * 0.11;
+              oy[i] -= ty * vTanBlade * dt * 0.11;
+              impacted = Math.max(impacted, Math.abs(relTan) * 0.008);
+            }
+          }
+        }
+      }
+
+      // Clamp back inside walls if an obstacle/turbine pushed particle against glass
+      if (x < xMin) x = xMin; else if (x > xMax) x = xMax;
+      if (z < zMin) z = zMin; else if (z > zMax) z = zMax;
+      if (y < r && x >= FLUME.apronEndX) y = r;
+
+      px[i] = x; py[i] = y; pz[i] = z;
+
+      if (emitImpacts && impacted > 0.032) {
+        foam[i] = Math.min(0.90, foam[i] + impacted * 0.85);
+        if (state.opt.foamScale > 0.1 && impacted > 0.055 && y < 3.4 && Math.random() < 0.025 * state.opt.foamScale) {
+          const ivx = (x - ox[i]) / dt;
+          const ivy = (y - oy[i]) / dt;
+          const ivz = (z - oz[i]) / dt;
+          this.spawnSpray(x, y + 0.05, z, ivx * 0.5 + 0.4, Math.min(2.0, Math.abs(ivy) * 0.35 + 0.9), ivz * 0.5, 0.7);
+        }
+      }
+    }
+
+    if (turbOn) {
+      state.turbineOmega += torqueAccum;
+    }
+  }
+}
+
+// ============================================================================
+// 5. THREE.JS SCENE & INDUSTRIAL WATER-TESTING FACILITY BUILDER
+// ============================================================================
+const container = document.getElementById('canvas-wrap');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance',
+    alpha: false,
+    stencil: false
+  });
+  if (!renderer.capabilities.isWebGL2) {
+    throw new Error('WebGL2 is required for real-time continuous-surface fluid shaders.');
+  }
+} catch (err) {
+  document.getElementById('error-msg').textContent = err.message || String(err);
+  document.getElementById('error-banner').classList.add('show');
+  throw err;
+}
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.autoClear = false;
+container.appendChild(renderer.domElement);
+
+// Two main scenes: opaque world (Pass 1) and transparent foreground overlay (Pass 6)
+const sceneOpaque = new THREE.Scene();
+sceneOpaque.background = new THREE.Color('#0c121b');
+sceneOpaque.fog = new THREE.FogExp2('#0c121b', 0.017);
+
+const sceneOverlay = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 85);
+camera.position.set(1.5, 5.2, 14.6);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.065;
+controls.target.set(0.55, 2.30, 0.0);
+controls.minDistance = 4.0;
+controls.maxDistance = 30.0;
+controls.maxPolarAngle = Math.PI * 0.495;
+
+// Procedural Studio Environment Map (PMREM for PBR + direct equirectangular for water shader!)
+const studioEnvTex = createStudioEnvTexture();
+const pmremGen = new THREE.PMREMGenerator(renderer);
+const envRT = pmremGen.fromEquirectangular(studioEnvTex);
+sceneOpaque.environment = envRT.texture;
+sceneOverlay.environment = envRT.texture;
+pmremGen.dispose();
+
+// Cinematic Industrial Laboratory Lighting
+const hemiLight = new THREE.HemisphereLight('#a6c9eb', '#182230', 0.65);
+sceneOpaque.add(hemiLight);
+sceneOverlay.add(hemiLight.clone());
+
+// Primary overhead industrial bay key light (aligned with caustics direction!)
+const keyLightDir = new THREE.Vector3(0.28, 0.90, 0.34).normalize();
+const keyLight = new THREE.DirectionalLight('#f2f7ff', 2.45);
+keyLight.position.copy(keyLightDir).multiplyScalar(18);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.left = -9.5;
+keyLight.shadow.camera.right = 9.5;
+keyLight.shadow.camera.top = 8.5;
+keyLight.shadow.camera.bottom = -4.5;
+keyLight.shadow.camera.near = 4;
+keyLight.shadow.camera.far = 36;
+keyLight.shadow.bias = -0.0005;
+keyLight.shadow.normalBias = 0.025;
+sceneOpaque.add(keyLight);
+
+// Cool industrial rim light from behind-left
+const rimLight = new THREE.DirectionalLight('#60b6ff', 0.95);
+rimLight.position.set(-10, 7, -9);
+sceneOpaque.add(rimLight);
+
+// Warm amber safety worklight near floodgate & basin for rich metallic depth
+const warmSpot = new THREE.PointLight('#ffaa44', 18, 20, 1.8);
+warmSpot.position.set(-2.2, 6.4, 2.6);
+sceneOpaque.add(warmSpot);
+
+const basinSpot = new THREE.PointLight('#56c8ff', 14, 18, 1.8);
+basinSpot.position.set(3.8, 5.2, 2.2);
+sceneOpaque.add(basinSpot);
+
+// Overlay directional lights for foreground glass & spray speculars
+const overlayKey = new THREE.DirectionalLight('#f2f7ff', 2.1);
+overlayKey.position.copy(keyLight.position);
+sceneOverlay.add(overlayKey);
+
+// Procedural PBR Materials
+const concreteTex = createConcreteTextures();
+const steelTex = createSteelTextures();
+const hazardTex = createHazardTexture();
+const floorTex = createFloorTextures();
+const glassScaleTex = createGlassMeasurementTexture();
+
+const matConcrete = new THREE.MeshStandardMaterial({
+  map: concreteTex.map,
+  bumpMap: concreteTex.bumpMap,
+  bumpScale: 0.035,
+  roughnessMap: concreteTex.roughnessMap,
+  roughness: 0.86,
+  metalness: 0.04,
+  color: '#b8c3ce'
+});
+
+const matConcreteDark = new THREE.MeshStandardMaterial({
+  map: concreteTex.map,
+  bumpMap: concreteTex.bumpMap,
+  bumpScale: 0.04,
+  roughness: 0.88,
+  metalness: 0.08,
+  color: '#6e7b88'
+});
+
+const matSteelDark = new THREE.MeshStandardMaterial({
+  map: steelTex.map,
+  roughnessMap: steelTex.roughnessMap,
+  roughness: 0.40,
+  metalness: 0.82,
+  color: '#4e5f72'
+});
+
+const matSteelBright = new THREE.MeshStandardMaterial({
+  map: steelTex.map,
+  roughness: 0.24,
+  metalness: 0.92,
+  color: '#b7c7d6'
+});
+
+const matHazard = new THREE.MeshStandardMaterial({
+  map: hazardTex,
+  roughness: 0.45,
+  metalness: 0.25
+});
+
+const matObstacleConcrete = new THREE.MeshStandardMaterial({
+  map: concreteTex.map,
+  bumpMap: concreteTex.bumpMap,
+  bumpScale: 0.03,
+  roughness: 0.72,
+  metalness: 0.14,
+  color: '#8ba0b4'
+});
+
+const matPipe = new THREE.MeshStandardMaterial({
+  color: '#2c6e91',
+  roughness: 0.34,
+  metalness: 0.72
+});
+
+const matFloor = new THREE.MeshStandardMaterial({
+  map: floorTex.map,
+  roughnessMap: floorTex.roughnessMap,
+  roughness: 0.62,
+  metalness: 0.16
+});
+
+// Build Industrial Laboratory Hall & Floor
+function buildLabEnvironment() {
+  const labFloor = new THREE.Mesh(new THREE.PlaneGeometry(72, 72), matFloor);
+  labFloor.rotation.x = -Math.PI / 2;
+  labFloor.position.y = -0.35;
+  labFloor.receiveShadow = true;
+  sceneOpaque.add(labFloor);
+
+  // Concrete plinth slab directly beneath the flume
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.36, 5.4), matConcreteDark);
+  plinth.position.set(0.0, -0.18, 0.0);
+  plinth.receiveShadow = true;
+  sceneOpaque.add(plinth);
+
+  // Subtle recessed drainage trench grates around plinth perimeter
+  const trenchMat = new THREE.MeshStandardMaterial({ color: '#1a222b', roughness: 0.5, metalness: 0.75 });
+  const trenchFront = new THREE.Mesh(new THREE.BoxGeometry(14.4, 0.03, 0.32), trenchMat);
+  trenchFront.position.set(0, -0.33, 2.95);
+  sceneOpaque.add(trenchFront);
+  const trenchBack = trenchFront.clone();
+  trenchBack.position.z = -2.95;
+  sceneOpaque.add(trenchBack);
+
+  // Overhead industrial lighting gantry fixtures (visible when looking upward!)
+  const fixtureMat = new THREE.MeshStandardMaterial({ color: '#1f2833', metalness: 0.8, roughness: 0.4 });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: '#dff3ff' });
+  for (let i = -1; i <= 1; i++) {
+    const gx = i * 4.4;
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.55), fixtureMat);
+    housing.position.set(gx, 9.2, 0);
+    sceneOpaque.add(housing);
+    const diffuser = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.42), bulbMat);
+    diffuser.rotation.x = Math.PI / 2;
+    diffuser.position.set(gx, 9.12, 0);
+    sceneOpaque.add(diffuser);
+  }
+}
+
+// Build Industrial Hydraulic Flume Architecture (exact match to FLUME coordinates!)
+const dynamicParts = {
+  gateGroup: null,
+  pistonLeft: null,
+  pistonRight: null,
+  beaconMat: null,
+  turbineGroup: null,
+  turbineMounts: null,
+  glassFront: null,
+  glassBack: null
+};
+
+function buildFlumeStructure() {
+  const innerW = FLUME.zMax - FLUME.zMin; // 3.50
+
+  // 1. Concrete Flume Base Profile extruded along Z so Reservoir + Ramp + Stairs + Apron + Basin are watertight!
+  const shape = new THREE.Shape();
+  shape.moveTo(FLUME.xMin - 0.42, 0.0);
+  shape.lineTo(FLUME.xMin - 0.42, FLUME.resWallTopY);
+  shape.lineTo(FLUME.xMin, FLUME.resWallTopY);
+  shape.lineTo(FLUME.xMin, FLUME.resFloorY);
+  // Reservoir floor -> Ramp -> 5 Stairs -> Lower Apron -> Basin floor -> End weir wall
+  shape.lineTo(FLUME.rampStartX, FLUME.rampStartY);
+  shape.lineTo(FLUME.rampEndX, FLUME.rampEndY);
+  for (let s = 0; s < FLUME.stairCount; s++) {
+    const sx0 = FLUME.stairsStartX + s * FLUME.stairDx;
+    const sx1 = sx0 + FLUME.stairDx;
+    const sy = FLUME.stairFirstTopY - s * FLUME.stairDy;
+    shape.lineTo(sx0, sy);
+    shape.lineTo(sx1, sy);
+  }
+  shape.lineTo(FLUME.apronEndX, 0.0);
+  shape.lineTo(FLUME.xMax, 0.0);
+  shape.lineTo(FLUME.xMax, FLUME.basinEndWallTopY);
+  shape.lineTo(FLUME.xMax + 0.40, FLUME.basinEndWallTopY);
+  shape.lineTo(FLUME.xMax + 0.40, -0.02);
+  shape.lineTo(FLUME.xMin - 0.42, -0.02);
+  shape.closePath();
+
+  const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: innerW,
+    bevelEnabled: false
+  });
+  extrudeGeo.translate(0, 0, FLUME.zMin);
+  // Clean world-space UV mapping so concrete formwork seams scale evenly
+  const posAttr = extrudeGeo.attributes.position;
+  const normAttr = extrudeGeo.attributes.normal;
+  const uvAttr = extrudeGeo.attributes.uv;
+  for (let i = 0; i < posAttr.count; i++) {
+    const px = posAttr.getX(i), py = posAttr.getY(i), pz = posAttr.getZ(i);
+    const nx = Math.abs(normAttr.getX(i)), ny = Math.abs(normAttr.getY(i)), nz = Math.abs(normAttr.getZ(i));
+    if (ny > nx && ny > nz) uvAttr.setXY(i, px * 0.28, pz * 0.28);
+    else if (nx > nz) uvAttr.setXY(i, pz * 0.28, py * 0.28);
+    else uvAttr.setXY(i, px * 0.28, py * 0.28);
+  }
+  const flumeBody = new THREE.Mesh(extrudeGeo, matConcrete);
+  flumeBody.castShadow = true;
+  flumeBody.receiveShadow = true;
+  sceneOpaque.add(flumeBody);
+
+  // Steel edge nosing strips along each concrete stair lip (catches gleaming specular light!)
+  for (let s = 0; s < FLUME.stairCount; s++) {
+    const sx = FLUME.stairsStartX + (s + 1) * FLUME.stairDx - 0.02;
+    const sy = FLUME.stairFirstTopY - s * FLUME.stairDy - 0.015;
+    const nosing = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, innerW - 0.02), matSteelBright);
+    nosing.position.set(sx, sy, 0);
+    nosing.castShadow = true;
+    nosing.receiveShadow = true;
+    sceneOpaque.add(nosing);
+  }
+
+  // Recessed stainless-steel drainage sump grate in far-right basin floor
+  const sumpFrame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.03, 2.75), matSteelDark);
+  sumpFrame.position.set(5.28, 0.01, 0);
+  sumpFrame.receiveShadow = true;
+  sceneOpaque.add(sumpFrame);
+  for (let b = -1.2; b <= 1.2; b += 0.16) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.036, 0.045), matSteelBright);
+    bar.position.set(5.28, 0.015, b);
+    sceneOpaque.add(bar);
+  }
+
+  // Structural concrete buttress ribs under the elevated reservoir (industrial realism!)
+  for (const zSide of [FLUME.zMin - 0.14, FLUME.zMax + 0.14]) {
+    for (let rx = -5.5; rx <= -2.3; rx += 1.06) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.85, 0.24), matConcreteDark);
+      rib.position.set(rx, 1.425, zSide);
+      rib.castShadow = true; rib.receiveShadow = true;
+      sceneOpaque.add(rib);
+    }
+  }
+
+  // 2. Heavy Steel Structural Framing & Observation Wall Mullion Columns
+  const mullionXs = [-5.88, -3.95, -2.10, -0.10, 1.90, 3.85, 5.88];
+  const topYAt = (x) => (x <= -2.05 ? 5.65 : (x < 0.0 ? 4.45 : 3.45));
+
+  for (const zSign of [-1, 1]) {
+    const zBeam = zSign * (FLUME.zMax + 0.08);
+
+    // Bottom horizontal steel sill I-beam running entire length
+    const botBeam = new THREE.Mesh(new THREE.BoxGeometry(12.25, 0.18, 0.22), matSteelDark);
+    botBeam.position.set(0.0, 0.09, zBeam);
+    botBeam.castShadow = true; botBeam.receiveShadow = true;
+    sceneOpaque.add(botBeam);
+
+    // Vertical structural steel mullion columns + bolted mounting flanges
+    for (const mx of mullionXs) {
+      const h = (mx === -2.10) ? 7.35 : topYAt(mx);
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.16, h, 0.20), matSteelDark);
+      col.position.set(mx, h * 0.5, zBeam);
+      col.castShadow = true; col.receiveShadow = true;
+      sceneOpaque.add(col);
+
+      // Steel bolt base plate
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.34), matSteelBright);
+      foot.position.set(mx, 0.04, zBeam);
+      sceneOpaque.add(foot);
+    }
+
+    // Upper steel rails along reservoir & lower observation sections
+    const upperRail = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.14, 0.20), matSteelDark);
+    upperRail.position.set(-3.98, 5.60, zBeam);
+    upperRail.castShadow = true;
+    sceneOpaque.add(upperRail);
+
+    const midRail = new THREE.Mesh(new THREE.BoxGeometry(8.05, 0.12, 0.18), matSteelDark);
+    midRail.position.set(1.90, 3.45, zBeam);
+    midRail.castShadow = true;
+    sceneOpaque.add(midRail);
+  }
+
+  // Top cross-tie beams holding side glass frames rigid
+  for (const tx of [-5.88, -3.95, 5.88]) {
+    const ty = tx < 0 ? 5.60 : 3.30;
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, innerW + 0.36), matSteelDark);
+    tie.position.set(tx, ty, 0);
+    tie.castShadow = true;
+    sceneOpaque.add(tie);
+  }
+
+  // 3. Controllable Floodgate Gantry, Bulkhead, Hydraulic Pistons & Sliding Sluice Gate
+  // Fixed concrete/steel bulkhead above sluice opening
+  const bulkheadH = FLUME.resWallTopY - FLUME.bulkheadBottomY;
+  const bulkhead = new THREE.Mesh(
+    new THREE.BoxGeometry(FLUME.gateHalfThick * 2.1, bulkheadH, innerW),
+    matConcreteDark
+  );
+  bulkhead.position.set(FLUME.gateX, FLUME.bulkheadBottomY + bulkheadH * 0.5, 0);
+  bulkhead.castShadow = true; bulkhead.receiveShadow = true;
+  sceneOpaque.add(bulkhead);
+
+  // Gantry overhead bridge & electric hoist gearbox at y = 7.35
+  const gantryBeam = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.30, innerW + 0.72), matSteelDark);
+  gantryBeam.position.set(FLUME.gateX, 7.32, 0);
+  gantryBeam.castShadow = true;
+  sceneOpaque.add(gantryBeam);
+
+  const gearbox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.46, 0.92), matSteelBright);
+  gearbox.position.set(FLUME.gateX, 7.62, 0);
+  gearbox.castShadow = true;
+  sceneOpaque.add(gearbox);
+
+  // Hydraulic cylinder barrels mounted on gantry
+  for (const pz of [-1.05, 1.05]) {
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 1.55, 16), matSteelDark);
+    cyl.position.set(FLUME.gateX, 7.55, pz);
+    cyl.castShadow = true;
+    sceneOpaque.add(cyl);
+  }
+
+  // Status beacon LED on gantry
+  dynamicParts.beaconMat = new THREE.MeshStandardMaterial({
+    color: '#34d399', emissive: '#34d399', emissiveIntensity: 2.2, roughness: 0.2
+  });
+  const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 16), dynamicParts.beaconMat);
+  beacon.position.set(FLUME.gateX, 7.62, FLUME.zMax + 0.15);
+  sceneOpaque.add(beacon);
+
+  // Sliding Floodgate Leaf Group
+  const gateGroup = new THREE.Group();
+  const leaf = new THREE.Mesh(
+    new THREE.BoxGeometry(FLUME.gateHalfThick * 2.0, FLUME.gateLeafHeight, innerW - 0.04),
+    matSteelDark
+  );
+  leaf.position.y = FLUME.gateLeafHeight * 0.5;
+  leaf.castShadow = true; leaf.receiveShadow = true;
+  gateGroup.add(leaf);
+
+  // Horizontal steel stiffening ribs on floodgate downstream face
+  for (let ry = 0.42; ry < FLUME.gateLeafHeight - 0.15; ry += 0.46) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, innerW - 0.10), matSteelBright);
+    rib.position.set(FLUME.gateHalfThick + 0.03, ry, 0);
+    rib.castShadow = true;
+    gateGroup.add(rib);
+  }
+
+  // Yellow/Black Industrial Hazard Stripe along the bottom sluice lip
+  const hazardLip = new THREE.Mesh(
+    new THREE.BoxGeometry(FLUME.gateHalfThick * 2.15, 0.22, innerW - 0.06),
+    matHazard
+  );
+  hazardLip.position.y = 0.11;
+  gateGroup.add(hazardLip);
+
+  gateGroup.position.set(FLUME.gateX, FLUME.resFloorY + state.gateOpening * FLUME.gateMaxLift, 0);
+  sceneOpaque.add(gateGroup);
+  dynamicParts.gateGroup = gateGroup;
+
+  // Extending chrome hydraulic piston rods connecting gantry to floodgate top
+  const rodGeo = new THREE.CylinderGeometry(0.042, 0.042, 1.0, 12);
+  dynamicParts.pistonLeft = new THREE.Mesh(rodGeo, matSteelBright);
+  dynamicParts.pistonRight = new THREE.Mesh(rodGeo, matSteelBright);
+  sceneOpaque.add(dynamicParts.pistonLeft, dynamicParts.pistonRight);
+
+  // 4. External Recirculation Pump & Return Pipe Assembly (Back Wall of Facility)
+  const zPipe = FLUME.zMin - 0.62;
+  const pipeRadius = 0.17;
+  // Centrifugal industrial pump unit behind lower basin
+  const pumpBody = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.55, 20), matPipe);
+  pumpBody.rotation.x = Math.PI / 2;
+  pumpBody.position.set(5.15, 0.55, zPipe);
+  pumpBody.castShadow = true;
+  sceneOpaque.add(pumpBody);
+
+  const pumpMotor = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.52, 0.52), matSteelDark);
+  pumpMotor.position.set(4.52, 0.48, zPipe);
+  pumpMotor.castShadow = true;
+  sceneOpaque.add(pumpMotor);
+
+  // Long horizontal & vertical return pipeline climbing up into overhead diffuser manifold
+  const pipePath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(5.25, 0.55, FLUME.zMin),
+    new THREE.Vector3(5.25, 0.55, zPipe),
+    new THREE.Vector3(-5.15, 0.55, zPipe),
+    new THREE.Vector3(-5.15, 5.78, zPipe),
+    new THREE.Vector3(-5.15, 5.78, 0.0)
+  ], false, 'catmullrom', 0.08);
+  const pipeMesh = new THREE.Mesh(new THREE.TubeGeometry(pipePath, 64, pipeRadius, 14, false), matPipe);
+  pipeMesh.castShadow = true;
+  sceneOpaque.add(pipeMesh);
+
+  // Overhead horizontal inflow diffuser header pipe spanning reservoir width
+  const headerPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.55, 16), matPipe);
+  headerPipe.rotation.x = Math.PI / 2;
+  headerPipe.position.set(FLUME.nozzleX, FLUME.nozzleY + 0.36, 0);
+  headerPipe.castShadow = true;
+  sceneOpaque.add(headerPipe);
+
+  // 5 steel diffuser discharge nozzles pointing down into the elevated reservoir
+  for (let nz = -0.96; nz <= 0.97; nz += 0.48) {
+    const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.24, 12), matSteelBright);
+    noz.position.set(FLUME.nozzleX + 0.05, FLUME.nozzleY + 0.14, nz);
+    noz.rotation.z = 0.28;
+    sceneOpaque.add(noz);
+  }
+
+  // 5. Elevated Inspection Catwalk & Safety Handrail beside reservoir
+  const catwalk = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.09, 0.95), matSteelDark);
+  catwalk.position.set(-4.0, 5.10, FLUME.zMin - 0.62);
+  catwalk.castShadow = true; catwalk.receiveShadow = true;
+  sceneOpaque.add(catwalk);
+
+  const railMat = new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.42, metalness: 0.3 });
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.05, 0.05), railMat);
+  topRail.position.set(-4.0, 6.02, FLUME.zMin - 1.06);
+  sceneOpaque.add(topRail);
+  const midSafetyRail = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.035, 0.035), railMat);
+  midSafetyRail.position.set(-4.0, 5.58, FLUME.zMin - 1.06);
+  sceneOpaque.add(midSafetyRail);
+  for (let px = -5.85; px <= -2.1; px += 0.92) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.96, 0.045), railMat);
+    post.position.set(px, 5.56, FLUME.zMin - 1.06);
+    sceneOpaque.add(post);
+  }
+
+  // 6. Dynamic Flow-Driven Industrial Hydro-Turbine Wheel
+  const turbineGroup = new THREE.Group();
+  const axle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.14, FLUME.turbineHalfWidth * 2 + 0.62, 18),
+    matSteelBright
+  );
+  axle.rotation.x = Math.PI / 2;
+  axle.castShadow = true;
+  turbineGroup.add(axle);
+
+  // Side end-discs
+  for (const dz of [-FLUME.turbineHalfWidth, FLUME.turbineHalfWidth]) {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(FLUME.turbineRadius * 0.92, FLUME.turbineRadius * 0.92, 0.05, 24), matSteelDark);
+    disc.rotation.x = Math.PI / 2;
+    disc.position.z = dz;
+    turbineGroup.add(disc);
+  }
+
+  // 8 steel paddles with yellow industrial tips
+  const bladeLen = FLUME.turbineRadius - 0.12;
+  for (let b = 0; b < FLUME.turbineBlades; b++) {
+    const ang = (b / FLUME.turbineBlades) * Math.PI * 2;
+    const bladeHolder = new THREE.Group();
+    bladeHolder.rotation.z = ang;
+    const paddle = new THREE.Mesh(new THREE.BoxGeometry(bladeLen, 0.045, FLUME.turbineHalfWidth * 2), matSteelBright);
+    paddle.position.x = 0.12 + bladeLen * 0.5;
+    paddle.castShadow = true;
+    bladeHolder.add(paddle);
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.052, FLUME.turbineHalfWidth * 2 - 0.02), railMat);
+    tip.position.x = FLUME.turbineRadius - 0.04;
+    bladeHolder.add(tip);
+    turbineGroup.add(bladeHolder);
+  }
+  turbineGroup.position.set(FLUME.turbineX, FLUME.turbineY, 0);
+  sceneOpaque.add(turbineGroup);
+  dynamicParts.turbineGroup = turbineGroup;
+
+  // Bearing bracket mounts securing turbine to side walls
+  const mounts = new THREE.Group();
+  for (const zSign of [-1, 1]) {
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.24), matSteelDark);
+    br.position.set(FLUME.turbineX, FLUME.turbineY, zSign * (FLUME.zMax + 0.05));
+    mounts.add(br);
+  }
+  sceneOpaque.add(mounts);
+  dynamicParts.turbineMounts = mounts;
+
+  // 7. Transparent Industrial Observation Glass Walls (Front & Back Acrylic Panes)
+  // Built as stepped glass matching the flume silhouette with etched metric markings!
+  const glassShape = new THREE.Shape();
+  glassShape.moveTo(FLUME.xMin, 0.05);
+  glassShape.lineTo(FLUME.xMin, 5.58);
+  glassShape.lineTo(-2.10, 5.58);
+  glassShape.lineTo(-2.10, 3.42);
+  glassShape.lineTo(FLUME.xMax, 3.42);
+  glassShape.lineTo(FLUME.xMax, 0.05);
+  glassShape.closePath();
+
+  const glassGeo = new THREE.ShapeGeometry(glassShape);
+  // Normalize UVs cleanly to [0..1] across flume span for etched metric scale texture
+  const gPos = glassGeo.attributes.position;
+  const gUv = glassGeo.attributes.uv;
+  for (let i = 0; i < gPos.count; i++) {
+    const u = (gPos.getX(i) - FLUME.xMin) / (FLUME.xMax - FLUME.xMin);
+    const v = gPos.getY(i) / 5.65;
+    gUv.setXY(i, u, v);
+  }
+
+  const glassMatFront = new THREE.MeshPhysicalMaterial({
+    color: '#d9f2ff',
+    map: glassScaleTex,
+    transparent: true,
+    opacity: 0.26,
+    roughness: 0.06,
+    metalness: 0.05,
+    reflectivity: 0.9,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+
+  const glassMatBack = new THREE.MeshPhysicalMaterial({
+    color: '#c8e9ff',
+    transparent: true,
+    opacity: 0.14,
+    roughness: 0.08,
+    metalness: 0.05,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+
+  // Subtle green-tinted low-iron polished top glass edge strips
+  const glassFront = new THREE.Mesh(glassGeo, glassMatFront);
+  glassFront.position.z = FLUME.zMax + 0.02;
+  glassFront.renderOrder = 20;
+
+  const glassBack = new THREE.Mesh(glassGeo, glassMatBack);
+  glassBack.position.z = FLUME.zMin - 0.02;
+  glassBack.renderOrder = 18;
+
+  sceneOverlay.add(glassFront);
+  sceneOpaque.add(glassBack);
+  dynamicParts.glassFront = glassFront;
+  dynamicParts.glassBack = glassBack;
+}
+
+// Build Movable Industrial Obstacles
+const obstacleMeshes = [];
+function buildObstacleMeshes() {
+  for (const o of obstacles) {
+    const grp = new THREE.Group();
+    let body;
+    if (o.type === 'cylinder') {
+      body = new THREE.Mesh(
+        new THREE.CylinderGeometry(o.radius, o.radius * 1.03, o.height, 24),
+        matObstacleConcrete
+      );
+      body.position.y = o.height * 0.5;
+      grp.add(body);
+
+      // Steel protective collar & yellow hazard cap ring
+      const collar = new THREE.Mesh(
+        new THREE.CylinderGeometry(o.radius + 0.025, o.radius + 0.025, 0.16, 24),
+        matHazard
+      );
+      collar.position.y = o.height - 0.14;
+      grp.add(collar);
+
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(o.radius * 0.96, o.radius, 0.07, 24),
+        matSteelDark
+      );
+      cap.position.y = o.height + 0.03;
+      grp.add(cap);
+
+      // Lifting eye bolt on top
+      const eye = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 8, 18), matSteelBright);
+      eye.position.y = o.height + 0.11;
+      grp.add(eye);
+    } else {
+      body = new THREE.Mesh(
+        new THREE.BoxGeometry(o.hx * 2, o.height, o.hz * 2),
+        matObstacleConcrete
+      );
+      body.position.y = o.height * 0.5;
+      grp.add(body);
+
+      const band = new THREE.Mesh(
+        new THREE.BoxGeometry(o.hx * 2 + 0.03, 0.16, o.hz * 2 + 0.03),
+        matHazard
+      );
+      band.position.y = o.height - 0.14;
+      grp.add(band);
+
+      const cap = new THREE.Mesh(
+        new THREE.BoxGeometry(o.hx * 1.92, 0.06, o.hz * 1.92),
+        matSteelDark
+      );
+      cap.position.y = o.height + 0.03;
+      grp.add(cap);
+
+      const eye = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 8, 18), matSteelBright);
+      eye.position.y = o.height + 0.11;
+      grp.add(eye);
+    }
+
+    grp.traverse(m => {
+      if (m.isMesh) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.userData.obstacle = o;
+      }
+    });
+    grp.position.set(o.x, o.baseY, o.z);
+    grp.rotation.y = o.angle;
+    sceneOpaque.add(grp);
+    o.mesh = grp;
+    obstacleMeshes.push(grp);
+  }
+}
+
+buildLabEnvironment();
+buildFlumeStructure();
+buildObstacleMeshes();
+
+// Interactive 3D Gizmos (Obstacle Selection Ring & Mouse Stir/Spawn Cursor)
+const selectionRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.45, 0.56, 36),
+  new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false })
+);
+selectionRing.rotation.x = -Math.PI / 2;
+selectionRing.visible = false;
+selectionRing.renderOrder = 30;
+sceneOverlay.add(selectionRing);
+
+const toolSphere = new THREE.Mesh(
+  new THREE.SphereGeometry(0.32, 20, 14),
+  new THREE.MeshBasicMaterial({ color: '#38bdf8', wireframe: true, transparent: true, opacity: 0.45, depthTest: false })
+);
+toolSphere.visible = false;
+toolSphere.renderOrder = 30;
+sceneOverlay.add(toolSphere);
+
+// ============================================================================
+// 6. GPU SCREEN-SPACE FLUID RENDERING (SSFR) CONTINUOUS WATER PIPELINE
+// ============================================================================
+// Fullscreen triangle geometry (faster & cleaner than 2-triangle quad)
+const fsQuadGeo = new THREE.BufferGeometry();
+fsQuadGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+  -1, -1, 0,   3, -1, 0,   -1, 3, 0
+]), 3));
+fsQuadGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([
+  0, 0,   2, 0,   0, 2
+]), 2));
+
+const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+// Render Targets
+let sceneRT, fluidDepthRT, fluidThickRT, fluidThickTempRT, fluidDepthTempRT, fluidDepthSmoothRT;
+
+function createRenderTargets() {
+  if (sceneRT) {
+    sceneRT.dispose();
+    fluidDepthRT.dispose();
+    fluidThickRT.dispose();
+    fluidThickTempRT.dispose();
+    fluidDepthTempRT.dispose();
+    fluidDepthSmoothRT.dispose();
+  }
+  const dpr = renderer.getPixelRatio();
+  const fullW = Math.max(1, Math.floor(window.innerWidth * dpr));
+  const fullH = Math.max(1, Math.floor(window.innerHeight * dpr));
+  const scale = QUALITY_PRESETS[state.quality].ssfrScale;
+  const fW = Math.max(1, Math.floor(fullW * scale));
+  const fH = Math.max(1, Math.floor(fullH * scale));
+
+  const linearHalf = renderer.extensions.has('OES_texture_half_float_linear')
+    ? THREE.LinearFilter : THREE.NearestFilter;
+  // Use full 32-bit FloatType (RGBA32F) for fluid depth so finite-difference normals have ZERO 16-bit quantization rings!
+  const hasFloatRT = renderer.extensions.has('EXT_color_buffer_float');
+  const depthType = hasFloatRT ? THREE.FloatType : THREE.HalfFloatType;
+  const smoothDepthFilter = (hasFloatRT
+    ? (renderer.extensions.has('OES_texture_float_linear') ? THREE.LinearFilter : THREE.NearestFilter)
+    : linearHalf);
+
+  sceneRT = new THREE.WebGLRenderTarget(fullW, fullH, {
+    type: THREE.HalfFloatType,
+    format: THREE.RGBAFormat,
+    minFilter: linearHalf,
+    magFilter: linearHalf,
+    depthBuffer: true,
+    stencilBuffer: false
+  });
+  sceneRT.depthTexture = new THREE.DepthTexture(fullW, fullH);
+  sceneRT.depthTexture.format = THREE.DepthFormat;
+  sceneRT.depthTexture.type = THREE.UnsignedIntType;
+  sceneRT.depthTexture.minFilter = THREE.NearestFilter;
+  sceneRT.depthTexture.magFilter = THREE.NearestFilter;
+
+  fluidDepthRT = new THREE.WebGLRenderTarget(fW, fH, {
+    type: depthType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    depthBuffer: true,
+    stencilBuffer: false
+  });
+
+  const makeDepthRT = (filter) => new THREE.WebGLRenderTarget(fW, fH, {
+    type: depthType,
+    format: THREE.RGBAFormat,
+    minFilter: filter,
+    magFilter: filter,
+    depthBuffer: false,
+    stencilBuffer: false
+  });
+
+  const makeHalfRT = (filter) => new THREE.WebGLRenderTarget(fW, fH, {
+    type: THREE.HalfFloatType,
+    format: THREE.RGBAFormat,
+    minFilter: filter,
+    magFilter: filter,
+    depthBuffer: false,
+    stencilBuffer: false
+  });
+
+  fluidDepthTempRT   = makeDepthRT(THREE.NearestFilter);
+  fluidDepthSmoothRT = makeDepthRT(smoothDepthFilter);
+  fluidThickRT       = makeHalfRT(linearHalf);
+  fluidThickTempRT   = makeHalfRT(linearHalf);
+}
+createRenderTargets();
+
+// Instanced Fluid Billboard Geometry (never clamped by gl_PointSize!)
+let fluidGeo, fluidPosRadArr, fluidVelFoamArr, fluidPosRadAttr, fluidVelFoamAttr;
+let fluidDepthMesh, fluidThickMesh;
+const sceneFluidDepth = new THREE.Scene();
+const sceneFluidThick = new THREE.Scene();
+
+// Pass 2 Shader: Fluid Impostor Sphere Depth + Surface Foam & Speed
+const fluidDepthMat = new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: {
+    uViewMatrix: { value: new THREE.Matrix4() },
+    uProjMatrix: { value: new THREE.Matrix4() },
+    tSceneDepth: { value: null },
+    uNear: { value: camera.near },
+    uFar: { value: camera.far }
+  },
+  vertexShader: /* glsl */`
+    precision highp float;
+    in vec2 aCorner;
+    in vec4 aPosRad;
+    in vec4 aVelFoam;
+    uniform mat4 uViewMatrix;
+    uniform mat4 uProjMatrix;
+    out vec2 vQuad;
+    out vec3 vViewCenter;
+    out float vRadius;
+    out float vSpeed;
+    out float vFoam;
+
+    void main() {
+      vec3 viewCenter = (uViewMatrix * vec4(aPosRad.xyz, 1.0)).xyz;
+      float spd = length(aVelFoam.xyz);
+      float rad = aPosRad.w * (1.0 + clamp((spd - 4.4) * 0.018, 0.0, 0.10));
+      vec3 viewPos = viewCenter + vec3(aCorner * rad * 1.15, 0.0);
+      vQuad = aCorner * 1.15;
+      vViewCenter = viewCenter;
+      vRadius = rad;
+      vSpeed = spd;
+      vFoam = aVelFoam.w;
+      gl_Position = uProjMatrix * vec4(viewPos, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    in vec2 vQuad;
+    in vec3 vViewCenter;
+    in float vRadius;
+    in float vSpeed;
+    in float vFoam;
+    uniform mat4 uProjMatrix;
+    uniform sampler2D tSceneDepth;
+    uniform float uNear;
+    uniform float uFar;
+    out vec4 outColor;
+
+    void main() {
+      float r2 = dot(vQuad, vQuad);
+      if (r2 > 1.0) discard;
+      float nz = sqrt(1.0 - r2);
+      vec3 fragView = vViewCenter + vec3(vQuad * vRadius, nz * vRadius);
+      float dist = -fragView.z;
+      if (dist <= uNear) discard;
+
+      vec4 clip = uProjMatrix * vec4(fragView, 1.0);
+      float fragDepth = (clip.z / clip.w) * 0.5 + 0.5;
+      vec2 screenUV = (clip.xy / clip.w) * 0.5 + 0.5;
+
+      // Exact occlusion against solid industrial flume, stairs, floodgate & obstacles
+      float sceneDepth = texture(tSceneDepth, screenUV).r;
+      if (fragDepth >= sceneDepth) discard;
+
+      gl_FragDepth = fragDepth;
+      // R: positive linear distance, G: fluid speed, B: foam aeration, A: fluid mask
+      outColor = vec4(dist, vSpeed, vFoam, 1.0);
+    }
+  `,
+  depthTest: true,
+  depthWrite: true
+});
+
+// Pass 3 Shader: Fluid Optical Thickness & Internal Aeration Accumulation (Additive)
+const fluidThickMat = new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: {
+    uViewMatrix: { value: new THREE.Matrix4() },
+    uProjMatrix: { value: new THREE.Matrix4() },
+    tSceneDepth: { value: null },
+    uNear: { value: camera.near }
+  },
+  vertexShader: /* glsl */`
+    precision highp float;
+    in vec2 aCorner;
+    in vec4 aPosRad;
+    in vec4 aVelFoam;
+    uniform mat4 uViewMatrix;
+    uniform mat4 uProjMatrix;
+    out vec2 vQuad;
+    out vec3 vViewCenter;
+    out float vRadius;
+    out float vFoam;
+
+    void main() {
+      vec3 viewCenter = (uViewMatrix * vec4(aPosRad.xyz, 1.0)).xyz;
+      float rad = aPosRad.w * 1.12;
+      vec3 viewPos = viewCenter + vec3(aCorner * rad, 0.0);
+      vQuad = aCorner;
+      vViewCenter = viewCenter;
+      vRadius = rad;
+      vFoam = aVelFoam.w;
+      gl_Position = uProjMatrix * vec4(viewPos, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    in vec2 vQuad;
+    in vec3 vViewCenter;
+    in float vRadius;
+    in float vFoam;
+    uniform mat4 uProjMatrix;
+    uniform sampler2D tSceneDepth;
+    uniform float uNear;
+    out vec4 outColor;
+
+    void main() {
+      float r2 = dot(vQuad, vQuad);
+      if (r2 > 1.0) discard;
+      float nz = sqrt(1.0 - r2);
+      vec3 fragView = vViewCenter + vec3(vQuad * vRadius, nz * vRadius);
+      if (-fragView.z <= uNear) discard;
+
+      vec4 clip = uProjMatrix * vec4(fragView, 1.0);
+      float fragDepth = (clip.z / clip.w) * 0.5 + 0.5;
+      vec2 screenUV = (clip.xy / clip.w) * 0.5 + 0.5;
+
+      float sceneDepth = texture(tSceneDepth, screenUV).r;
+      if (fragDepth >= sceneDepth) discard;
+
+      float falloff = (1.0 - r2);
+      float thick = vRadius * 1.18 * nz * falloff;
+      outColor = vec4(thick, vFoam * thick * 1.25, 0.0, 1.0);
+    }
+  `,
+  depthTest: false,
+  depthWrite: false,
+  transparent: true,
+  blending: THREE.AdditiveBlending
+});
+
+// Pass 4a Shader: Separable Narrow-Range Bilateral Depth Smoothing (Silky-Smooth Continuous Surface!)
+const bilateralMat = new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: {
+    tInput: { value: null },
+    uTexelDir: { value: new THREE.Vector2(1, 0) },
+    uProjScale: { value: 500.0 },
+    uWorldRadius: { value: 0.34 },
+    uRangeThresh: { value: 0.48 }
+  },
+  vertexShader: /* glsl */`
+    precision highp float;
+    in vec3 position;
+    in vec2 uv;
+    out vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    in vec2 vUv;
+    uniform sampler2D tInput;
+    uniform vec2 uTexelDir;
+    uniform float uProjScale;
+    uniform float uWorldRadius;
+    uniform float uRangeThresh;
+    out vec4 outColor;
+
+    void main() {
+      vec4 center = texture(tInput, vUv);
+      if (center.a < 0.5) {
+        outColor = vec4(0.0);
+        return;
+      }
+      float cDist = center.r;
+      // Adaptive 15-tap Truong-Yuksel Narrow-Range Bilateral Filter (silky smooth bulk, razor silhouettes!)
+      float pixRad = clamp((uWorldRadius * uProjScale) / max(cDist, 0.6), 3.0, 18.0);
+      float stepPix = pixRad / 7.0;
+      float sigmaS = 3.8;
+      float invTwoSigmaS2 = 0.5 / (sigmaS * sigmaS);
+      float rThresh = uRangeThresh;
+      float invTwoSigmaR2 = 0.5 / ((rThresh * 0.58) * (rThresh * 0.58));
+
+      float sumDist = cDist;
+      float sumSpd  = center.g;
+      float sumFoam = center.b;
+      float wSum    = 1.0;
+
+      for (int i = -7; i <= 7; i++) {
+        if (i == 0) continue;
+        float fi = float(i);
+        vec2 suv = vUv + uTexelDir * (fi * stepPix);
+        vec4 s = texture(tInput, suv);
+        if (s.a < 0.5) continue;
+
+        float diff = s.r - cDist;
+        // Reject sharp foreground occluders; softly clamp distant background behind crests
+        if (diff < -rThresh * 1.1) continue;
+        float sampleD = s.r;
+        if (diff > rThresh * 1.55) continue;
+        if (diff > rThresh) {
+          sampleD = cDist + rThresh;
+          diff = rThresh;
+        }
+
+        float ws = exp(-fi * fi * invTwoSigmaS2);
+        float wr = exp(-diff * diff * invTwoSigmaR2);
+        float w = ws * wr;
+
+        sumDist += sampleD * w;
+        sumSpd  += s.g * w;
+        sumFoam += s.b * w;
+        wSum    += w;
+      }
+
+      float invW = 1.0 / wSum;
+      outColor = vec4(sumDist * invW, sumSpd * invW, sumFoam * invW, 1.0);
+    }
+  `,
+  depthTest: false,
+  depthWrite: false
+});
+
+// Pass 4b Shader: Fast 7-tap Separable Thickness Blur
+const thickBlurMat = new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: {
+    tInput: { value: null },
+    uTexelDir: { value: new THREE.Vector2(1, 0) }
+  },
+  vertexShader: /* glsl */`
+    precision highp float;
+    in vec3 position;
+    in vec2 uv;
+    out vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    in vec2 vUv;
+    uniform sampler2D tInput;
+    uniform vec2 uTexelDir;
+    out vec4 outColor;
+    void main() {
+      vec4 sum = texture(tInput, vUv) * 0.24;
+      sum += (texture(tInput, vUv + uTexelDir * 1.5) + texture(tInput, vUv - uTexelDir * 1.5)) * 0.20;
+      sum += (texture(tInput, vUv + uTexelDir * 3.5) + texture(tInput, vUv - uTexelDir * 3.5)) * 0.12;
+      sum += (texture(tInput, vUv + uTexelDir * 5.8) + texture(tInput, vUv - uTexelDir * 5.8)) * 0.06;
+      outColor = sum;
+    }
+  `,
+  depthTest: false,
+  depthWrite: false
+});
+
+// Pass 5 Shader: Photorealistic Continuous Water Surface Composite
+// (Smooth Normal Reconstruction, Refraction + Dispersion, Underwater Caustics,
+//  Beer-Lambert Absorption, Fresnel Studio Reflections, GGX Specular, SSS, Foam, Exact Depth Export!)
+const compositeMat = new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: {
+    tSceneColor: { value: null },
+    tSceneDepth: { value: null },
+    tFluidSmooth: { value: null },
+    tFluidThick: { value: null },
+    tEnvMap: { value: studioEnvTex },
+    uInvViewMatrix: { value: new THREE.Matrix4() },
+    uTexelSize: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
+    uNear: { value: camera.near },
+    uFar: { value: camera.far },
+    uTanHalfFov: { value: Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) },
+    uAspect: { value: camera.aspect },
+    uTime: { value: 0 },
+    uLightDir: { value: keyLightDir.clone() },
+    uExposure: { value: 1.08 },
+    // Optical fluid material uniforms
+    uAbsorption: { value: new THREE.Vector3(0.58, 0.16, 0.09) },
+    uScatter: { value: new THREE.Vector3(0.04, 0.24, 0.34) },
+    uSSS: { value: new THREE.Vector3(0.16, 0.68, 0.85) },
+    uFoamColor: { value: new THREE.Vector3(0.92, 0.97, 1.0) },
+    uF0: { value: 0.028 },
+    uMetallic: { value: 0.0 },
+    uRoughness: { value: 0.04 },
+    uRefraction: { value: 0.068 },
+    uFoamScale: { value: 1.0 },
+    uCausticsMult: { value: 1.0 },
+    uEmissive: { value: 0.0 }
+  },
+  vertexShader: /* glsl */`
+    precision highp float;
+    in vec3 position;
+    in vec2 uv;
+    out vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    in vec2 vUv;
+    uniform sampler2D tSceneColor;
+    uniform sampler2D tSceneDepth;
+    uniform sampler2D tFluidSmooth;
+    uniform sampler2D tFluidThick;
+    uniform sampler2D tEnvMap;
+
+    uniform mat4 uInvViewMatrix;
+    uniform vec2 uTexelSize;
+    uniform float uNear;
+    uniform float uFar;
+    uniform float uTanHalfFov;
+    uniform float uAspect;
+    uniform float uTime;
+    uniform vec3 uLightDir;
+    uniform float uExposure;
+
+    uniform vec3 uAbsorption;
+    uniform vec3 uScatter;
+    uniform vec3 uSSS;
+    uniform vec3 uFoamColor;
+    uniform float uF0;
+    uniform float uMetallic;
+    uniform float uRoughness;
+    uniform float uRefraction;
+    uniform float uFoamScale;
+    uniform float uCausticsMult;
+    uniform float uEmissive;
+
+    out vec4 outColor;
+
+    const float PI = 3.14159265359;
+
+    float fragDepthToDist(float d) {
+      float z_ndc = d * 2.0 - 1.0;
+      return (2.0 * uNear * uFar) / (uFar + uNear - z_ndc * (uFar - uNear));
+    }
+
+    float distToFragDepth(float dist) {
+      float z_ndc = (uFar + uNear) / (uFar - uNear) - (2.0 * uFar * uNear) / ((uFar - uNear) * dist);
+      return z_ndc * 0.5 + 0.5;
+    }
+
+    vec3 uvToViewPos(vec2 uv, float dist) {
+      vec2 ndc = uv * 2.0 - 1.0;
+      return vec3(ndc.x * uTanHalfFov * uAspect * dist, ndc.y * uTanHalfFov * dist, -dist);
+    }
+
+    // Fast smooth 2D hash & value noise for procedural ripples, caustics & lacy whitewater foam
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    float noise2(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = hash21(i);
+      float b = hash21(i + vec2(1.0, 0.0));
+      float c = hash21(i + vec2(0.0, 1.0));
+      float d = hash21(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 3; i++) {
+        v += a * noise2(p);
+        p = rot * p * 2.05;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    // Dual-layer animated optical caustics web projected on submerged concrete & obstacles
+    float causticPattern(vec2 p, float t) {
+      vec2 p1 = p * 1.85 + vec2(t * 0.52, -t * 0.34);
+      vec2 p2 = p * 2.45 + vec2(-t * 0.38, t * 0.48);
+      float w1 = abs(sin(p1.x + sin(p1.y * 1.3 + t * 0.9)) + cos(p1.y + cos(p1.x * 1.15 - t * 0.7)));
+      float w2 = abs(sin(p2.x - cos(p2.y * 1.2 - t * 1.1)) + cos(p2.y + sin(p2.x * 1.25 + t * 0.8)));
+      float c1 = pow(clamp(1.0 - w1 * 0.52, 0.0, 1.0), 4.2);
+      float c2 = pow(clamp(1.0 - w2 * 0.52, 0.0, 1.0), 4.2);
+      return (c1 + c2) * 0.85;
+    }
+
+    vec3 sampleEnv(vec3 dir) {
+      float u = atan(dir.z, dir.x) / (2.0 * PI) + 0.5;
+      float v = asin(clamp(dir.y, -1.0, 1.0)) / PI + 0.5;
+      vec3 c = texture(tEnvMap, vec2(u, v)).rgb;
+      // Convert sRGB env canvas to linear HDR with boost on bright overhead strips & concrete bounce floor
+      vec3 lin = pow(c, vec3(2.2));
+      float lum = dot(lin, vec3(0.299, 0.587, 0.114));
+      vec3 bounce = vec3(0.08, 0.11, 0.15) * (0.45 + 0.55 * uMetallic);
+      return max(lin * (1.0 + smoothstep(0.62, 1.0, lum) * 2.6), bounce);
+    }
+
+    // ACES Filmic Tone Mapping (matches Three.js ACESFilmicToneMapping)
+    vec3 acesFilmic(vec3 x) {
+      x *= 0.6;
+      const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    }
+
+    void main() {
+      vec3 sceneCol = texture(tSceneColor, vUv).rgb;
+      float sceneDepth = texture(tSceneDepth, vUv).r;
+      vec4 fluid = texture(tFluidSmooth, vUv);
+
+      // Non-fluid pixel: passthrough opaque scene + exact depth
+      if (fluid.a < 0.35) {
+        gl_FragDepth = sceneDepth;
+        vec3 mapped = acesFilmic(sceneCol * uExposure);
+        outColor = vec4(pow(mapped, vec3(1.0 / 2.2)), 1.0);
+        return;
+      }
+
+      float fDist = fluid.r;
+      float fSpeed = fluid.g;
+      float fFoam = fluid.b;
+      float sceneDist = fragDepthToDist(sceneDepth);
+
+      // Clip cleanly if smooth blur slightly bled behind solid wall
+      if (fDist > sceneDist + 0.04) {
+        gl_FragDepth = sceneDepth;
+        vec3 mapped = acesFilmic(sceneCol * uExposure);
+        outColor = vec4(pow(mapped, vec3(1.0 / 2.2)), 1.0);
+        return;
+      }
+
+      float waterDepth = distToFragDepth(fDist);
+      gl_FragDepth = min(sceneDepth, waterDepth);
+
+      // Reconstruct ultra-smooth view-space normal using central differences in interior & min-jump at edges
+      vec3 viewPos = uvToViewPos(vUv, fDist);
+      vec2 dx = vec2(uTexelSize.x * 1.25, 0.0);
+      vec2 dy = vec2(0.0, uTexelSize.y * 1.25);
+
+      vec4 sR = texture(tFluidSmooth, vUv + dx);
+      vec4 sL = texture(tFluidSmooth, vUv - dx);
+      vec4 sU = texture(tFluidSmooth, vUv + dy);
+      vec4 sD = texture(tFluidSmooth, vUv - dy);
+
+      float edgeLim = 0.42;
+      bool okR = (sR.a > 0.5) && (abs(sR.r - fDist) < edgeLim);
+      bool okL = (sL.a > 0.5) && (abs(sL.r - fDist) < edgeLim);
+      vec3 dPosX;
+      if (okR && okL) {
+        dPosX = (uvToViewPos(vUv + dx, sR.r) - uvToViewPos(vUv - dx, sL.r)) * 0.5;
+      } else if (okR) {
+        dPosX = uvToViewPos(vUv + dx, sR.r) - viewPos;
+      } else if (okL) {
+        dPosX = viewPos - uvToViewPos(vUv - dx, sL.r);
+      } else {
+        dPosX = vec3(0.01, 0.0, 0.0);
+      }
+
+      bool okU = (sU.a > 0.5) && (abs(sU.r - fDist) < edgeLim);
+      bool okD = (sD.a > 0.5) && (abs(sD.r - fDist) < edgeLim);
+      vec3 dPosY;
+      if (okU && okD) {
+        dPosY = (uvToViewPos(vUv + dy, sU.r) - uvToViewPos(vUv - dy, sD.r)) * 0.5;
+      } else if (okU) {
+        dPosY = uvToViewPos(vUv + dy, sU.r) - viewPos;
+      } else if (okD) {
+        dPosY = viewPos - uvToViewPos(vUv - dy, sD.r);
+      } else {
+        dPosY = vec3(0.0, 0.01, 0.0);
+      }
+
+      vec3 viewNormal = normalize(cross(dPosX, dPosY));
+      if (viewNormal.z < 0.0) viewNormal = -viewNormal;
+      // Soften 1-pixel depth-discontinuity silhouette normals to eliminate dark grazing Fresnel outlines!
+      bool isEdgePix = !(okR && okL && okU && okD);
+      if (isEdgePix) {
+        viewNormal = normalize(mix(viewNormal, vec3(0.0, 0.0, 1.0), 0.36));
+      }
+
+      // World-space position & normal
+      vec3 worldPos = (uInvViewMatrix * vec4(viewPos, 1.0)).xyz;
+      vec3 worldNormal = normalize((uInvViewMatrix * vec4(viewNormal, 0.0)).xyz);
+      vec3 camWorldPos = (uInvViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      vec3 V = normalize(camWorldPos - worldPos);
+
+      // Subtle animated capillary surface ripples (reduced on liquid chrome for silky mirror look)
+      float ripAmp = mix(0.09, 0.025, uMetallic);
+      vec2 ripCoord = worldPos.xz * 2.5 + vec2(-uTime * (0.42 + fSpeed * 0.12), uTime * 0.22);
+      float rA = fbm(ripCoord);
+      float rB = fbm(ripCoord * 1.85 + vec2(3.1, -uTime * 0.58));
+      vec3 ripplePerturb = vec3((rA - 0.5) * ripAmp, 0.0, (rB - 0.5) * ripAmp) * (1.0 + clamp(fSpeed * 0.12, 0.0, 0.7));
+      worldNormal = normalize(worldNormal + ripplePerturb);
+      vec3 viewPerturbedN = normalize(viewNormal + vec3(ripplePerturb.x, ripplePerturb.z * 0.5, 0.0));
+
+      // Thickness & true geometric water ray path length
+      vec4 thickSample = texture(tFluidThick, vUv);
+      float thickness = thickSample.r;
+      float geomPath = clamp(sceneDist - fDist, 0.0, 6.5);
+      float opticalDepth = mix(thickness * 0.85, geomPath, 0.45) + 0.04;
+
+      // Refraction with subtle chromatic dispersion + foreground object bleed rejection
+      float refrScale = uRefraction * clamp(opticalDepth * 0.65, 0.12, 1.0) / max(fDist * 0.14, 0.65);
+      vec2 refrOffset = viewPerturbedN.xy * refrScale;
+      vec2 refrUv = clamp(vUv + refrOffset, vec2(0.002), vec2(0.998));
+
+      float refrSceneDepth = texture(tSceneDepth, refrUv).r;
+      float refrSceneDist = fragDepthToDist(refrSceneDepth);
+      // Reject refracted sample if it hits an object IN FRONT of the water surface (e.g. obstacle top!)
+      if (refrSceneDist < fDist - 0.08) {
+        refrUv = vUv;
+        refrOffset = vec2(0.0);
+        refrSceneDist = sceneDist;
+      }
+
+      // Subtle RGB dispersion along refracted ray
+      vec2 uvR = clamp(vUv + refrOffset * 1.05, vec2(0.002), vec2(0.998));
+      vec2 uvB = clamp(vUv + refrOffset * 0.95, vec2(0.002), vec2(0.998));
+      vec3 bgColor;
+      bgColor.r = texture(tSceneColor, uvR).r;
+      bgColor.g = texture(tSceneColor, refrUv).g;
+      bgColor.b = texture(tSceneColor, uvB).b;
+
+      // Underwater Projected Caustics shimmering on refracted stairs, ramp, obstacles & basin floor!
+      if (uCausticsMult > 0.01 && refrSceneDist < 42.0) {
+        vec3 bgViewPos = uvToViewPos(refrUv, refrSceneDist);
+        vec3 bgWorldPos = (uInvViewMatrix * vec4(bgViewPos, 1.0)).xyz;
+        // Project caustic web along overhead key light vector
+        vec2 cProj = bgWorldPos.xz - uLightDir.xz * (bgWorldPos.y / max(uLightDir.y, 0.35));
+        float caust = causticPattern(cProj, uTime);
+        float depthFade = smoothstep(0.02, 0.22, geomPath) * exp(-geomPath * 0.24);
+        vec3 caustTint = mix(vec3(0.55, 0.92, 1.0), uSSS * 1.4, 0.4);
+        bgColor += caustTint * caust * depthFade * 0.72 * uCausticsMult;
+      }
+
+      // Beer-Lambert Optical Absorption & Deep Volume Scattering
+      vec3 transmittance = exp(-uAbsorption * opticalDepth * 1.35);
+      vec3 deepVolume = uScatter * (1.0 - transmittance);
+      vec3 refractedCol = bgColor * transmittance + deepVolume;
+
+      // Bio-luminescent tracer velocity glow (active for Lab Tracer preset)
+      if (uEmissive > 0.001) {
+        float velGlow = clamp(fSpeed * 0.22 + fFoam * 0.7, 0.15, 1.35);
+        refractedCol += uSSS * uEmissive * velGlow * (0.45 + 0.55 * (1.0 - transmittance.g));
+      }
+
+      // Physical Schlick Fresnel Reflection of Industrial Studio Environment
+      float NdotV = max(dot(worldNormal, V), 0.001);
+      float fresnel = uF0 + (1.0 - uF0) * pow(1.0 - NdotV, 5.0);
+      vec3 R = reflect(-V, worldNormal);
+      vec3 envRefl = sampleEnv(R);
+
+      // Metallic liquid tint (e.g. Liquid Mercury reflects like polished chrome!)
+      if (uMetallic > 0.5) {
+        envRefl *= vec3(0.92, 0.95, 1.0);
+        fresnel = mix(fresnel, 0.96, uMetallic);
+      }
+
+      // Dual GGX-like Specular Highlights (Overhead Key Light + Rim Light)
+      vec3 L = normalize(uLightDir);
+      vec3 H = normalize(L + V);
+      float NdotH = max(dot(worldNormal, H), 0.0);
+      float NdotL = max(dot(worldNormal, L), 0.0);
+      float shininess = mix(340.0, 42.0, clamp(uRoughness * 6.0, 0.0, 1.0));
+      float specMain = pow(NdotH, shininess) * (2.6 + uMetallic * 1.5);
+      float specBroad = pow(NdotH, 32.0) * 0.26;
+      vec3 specular = vec3(1.0, 0.99, 0.96) * (specMain + specBroad) * (0.35 + 0.65 * NdotL);
+
+      vec3 L2 = normalize(vec3(-0.62, 0.55, -0.56));
+      vec3 H2 = normalize(L2 + V);
+      specular += vec3(0.45, 0.78, 1.0) * pow(max(dot(worldNormal, H2), 0.0), 110.0) * 0.75;
+
+      // Subsurface Scattering (luminous aquamarine backlighting through thin waterfall sheets & wave crests!)
+      float backLight = pow(clamp(dot(V, -L + worldNormal * 0.45), 0.0, 1.0), 3.0);
+      float thinSheet = exp(-opticalDepth * 0.55) * (0.45 + 0.55 * clamp(fSpeed * 0.22, 0.0, 1.0));
+      vec3 sss = uSSS * (backLight * 0.75 + 0.16 * NdotL) * thinSheet * (1.0 - uMetallic);
+
+      // Combine refracted body + reflected studio environment + specular + SSS
+      vec3 waterCol = mix(refractedCol, envRefl, clamp(fresnel, 0.0, 0.98)) + specular + sss;
+
+      // Dynamic Localized Lacy Whitewater Foam & Delicate Meniscus (preserves crystal-clear refraction!)
+      if (uFoamScale > 0.01) {
+        float lacyNoise = fbm(worldPos.xz * 3.8 + vec2(-uTime * 0.85, worldPos.y * 1.9));
+        float fineNoise = noise2(worldPos.xz * 12.5 + vec2(uTime * 1.6, worldPos.y * 5.2));
+        float pattern = lacyNoise * 0.65 + fineNoise * 0.35;
+
+        // 1. Physics aeration foam (strictly surface fFoam + energetic cascade speed — never additive blowup!)
+        float physFoam = smoothstep(0.28, 0.88, fFoam * 0.95 + max(0.0, fSpeed - 4.2) * 0.10);
+        // 2. Delicate shoreline/obstacle contact meniscus rim
+        float edgeContact = smoothstep(0.18, 0.015, geomPath) * clamp(0.16 + fSpeed * 0.14, 0.0, 0.65);
+        // 3. Lacy cellular whitewater web where clear refracting water still shines through!
+        float rawFoam = clamp((physFoam * 0.78 + edgeContact * 0.42) * uFoamScale, 0.0, 1.0);
+        float foamMask = smoothstep(0.38, 0.82, rawFoam * (0.48 + pattern * 0.88));
+
+        float foamShade = 0.48 + 0.52 * max(dot(worldNormal, L), 0.0);
+        vec3 foamLit = uFoamColor * foamShade * 1.18;
+        waterCol = mix(waterCol, foamLit, clamp(foamMask * 0.76, 0.0, 0.78));
+      }
+
+      // Smooth anti-aliased edge feathering where fluid mask transitions softly
+      float edgeAlpha = smoothstep(0.35, 0.78, fluid.a);
+      vec3 finalLin = mix(sceneCol, waterCol, edgeAlpha);
+
+      vec3 mapped = acesFilmic(finalLin * uExposure);
+      outColor = vec4(pow(mapped, vec3(1.0 / 2.2)), 1.0);
+    }
+  `,
+  // CRITICAL WebGL rule: depthTest MUST be true with AlwaysDepth for gl_FragDepth writes to take effect!
+  depthTest: true,
+  depthWrite: true,
+  depthFunc: THREE.AlwaysDepth
+});
+
+const sceneBilateral = new THREE.Scene();
+sceneBilateral.add(new THREE.Mesh(fsQuadGeo, bilateralMat));
+
+const sceneThickBlur = new THREE.Scene();
+sceneThickBlur.add(new THREE.Mesh(fsQuadGeo, thickBlurMat));
+
+const sceneComposite = new THREE.Scene();
+sceneComposite.add(new THREE.Mesh(fsQuadGeo, compositeMat));
+
+// Ballistic Splash & Mist Droplet Renderer (rendered in Pass 6 over continuous water!)
+let sprayGeo, sprayPoints;
+const sprayMat = new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: {
+    uViewMatrix: { value: new THREE.Matrix4() },
+    uProjMatrix: { value: new THREE.Matrix4() },
+    uProjScale: { value: 600.0 },
+    uColor: { value: new THREE.Color('#dff4ff') }
+  },
+  vertexShader: /* glsl */`
+    precision highp float;
+    in vec3 position;
+    in float aLife;
+    in float aSize;
+    uniform mat4 uViewMatrix;
+    uniform mat4 uProjMatrix;
+    uniform float uProjScale;
+    out float vAlpha;
+
+    void main() {
+      if (aLife <= 0.0) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        gl_PointSize = 0.0;
+        vAlpha = 0.0;
+        return;
+      }
+      vec4 mv = uViewMatrix * vec4(position, 1.0);
+      gl_Position = uProjMatrix * mv;
+      gl_PointSize = clamp((aSize * 0.042 * uProjScale) / max(-mv.z, 0.5), 1.5, 6.0);
+      vAlpha = clamp(aLife * 0.9, 0.0, 0.55);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    in float vAlpha;
+    uniform vec3 uColor;
+    out vec4 outColor;
+    void main() {
+      vec2 p = gl_PointCoord * 2.0 - 1.0;
+      float r2 = dot(p, p);
+      if (r2 > 1.0) discard;
+      float soft = (1.0 - r2);
+      outColor = vec4(uColor, soft * soft * vAlpha);
+    }
+  `,
+  transparent: true,
+  depthTest: true,
+  depthWrite: false
+});
+
+function rebuildFluidGPUBuffers(phys) {
+  if (fluidDepthMesh) {
+    sceneFluidDepth.remove(fluidDepthMesh);
+    sceneFluidThick.remove(fluidThickMesh);
+    fluidGeo.dispose();
+  }
+  if (sprayPoints) {
+    sceneOverlay.remove(sprayPoints);
+    sprayGeo.dispose();
+  }
+
+  fluidGeo = new THREE.InstancedBufferGeometry();
+  fluidGeo.setAttribute('aCorner', new THREE.BufferAttribute(new Float32Array([
+    -1, -1,   1, -1,   1, 1,   -1, 1
+  ]), 2));
+  fluidGeo.setIndex([0, 1, 2, 0, 2, 3]);
+
+  fluidPosRadArr  = new Float32Array(phys.maxN * 4);
+  fluidVelFoamArr = new Float32Array(phys.maxN * 4);
+  fluidPosRadAttr  = new THREE.InstancedBufferAttribute(fluidPosRadArr, 4);
+  fluidVelFoamAttr = new THREE.InstancedBufferAttribute(fluidVelFoamArr, 4);
+  fluidPosRadAttr.setUsage(THREE.DynamicDrawUsage);
+  fluidVelFoamAttr.setUsage(THREE.DynamicDrawUsage);
+  fluidGeo.setAttribute('aPosRad', fluidPosRadAttr);
+  fluidGeo.setAttribute('aVelFoam', fluidVelFoamAttr);
+
+  fluidDepthMesh = new THREE.Mesh(fluidGeo, fluidDepthMat);
+  fluidDepthMesh.frustumCulled = false;
+  sceneFluidDepth.add(fluidDepthMesh);
+
+  fluidThickMesh = new THREE.Mesh(fluidGeo, fluidThickMat);
+  fluidThickMesh.frustumCulled = false;
+  sceneFluidThick.add(fluidThickMesh);
+
+  // Spray GPU buffers
+  sprayGeo = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(phys.spPos, 3);
+  const lifeAttr = new THREE.BufferAttribute(phys.spLife, 1);
+  const sizeAttr = new THREE.BufferAttribute(phys.spSize, 1);
+  posAttr.setUsage(THREE.DynamicDrawUsage);
+  lifeAttr.setUsage(THREE.DynamicDrawUsage);
+  sizeAttr.setUsage(THREE.DynamicDrawUsage);
+  sprayGeo.setAttribute('position', posAttr);
+  sprayGeo.setAttribute('aLife', lifeAttr);
+  sprayGeo.setAttribute('aSize', sizeAttr);
+
+  sprayPoints = new THREE.Points(sprayGeo, sprayMat);
+  sprayPoints.frustumCulled = false;
+  sprayPoints.renderOrder = 15;
+  sceneOverlay.add(sprayPoints);
+}
+
+// Instantiate Physics Engine & GPU Buffers
+const physics = new FluidPhysics(state.quality);
+rebuildFluidGPUBuffers(physics);
+physics.reset('default');
+
+// Pre-warm 28 fast steps so on Frame 1 the waterfall, cascade & basin are already smoothly alive!
+for (let w = 0; w < 28; w++) physics.step(1 / 60);
+
+// ============================================================================
+// 7. MOUSE INTERACTION: ORBIT, STIR FLUID, SPAWN WATER, MOVE OBSTACLES
+// ============================================================================
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+const hitPoint = new THREE.Vector3();
+const prevHit = new THREE.Vector3();
+
+let pointerDown = false;
+let activeDragObstacle = null;
+let hoveredObstacle = null;
+let spawnWaterActive = false;
+let spawnPos = new THREE.Vector3();
+let activeModeOverride = null; // Shift+Drag in Orbit mode stirs fluid immediately!
+
+function updatePointerNDC(ev) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointerNDC.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+}
+
+function raycastFlumePlane(zVal = 0.0) {
+  raycaster.setFromCamera(pointerNDC, camera);
+  // Intersect vertical plane through flume centerline (or facing camera gently)
+  dragPlane.setFromNormalAndCoplanarPoint(
+    Math.abs(camera.position.z) > Math.abs(camera.position.x)
+      ? new THREE.Vector3(0, 0, 1)
+      : new THREE.Vector3(1, 0, 0),
+    new THREE.Vector3(0, 2.0, zVal)
+  );
+  if (!raycaster.ray.intersectPlane(dragPlane, hitPoint)) return false;
+  hitPoint.x = Math.max(FLUME.xMin + 0.35, Math.min(FLUME.xMax - 0.35, hitPoint.x));
+  hitPoint.z = Math.max(FLUME.zMin + 0.35, Math.min(FLUME.zMax - 0.35, hitPoint.z));
+  hitPoint.y = Math.max(getFloorHeight(hitPoint.x) + 0.28, Math.min(FLUME.yMax - 0.5, hitPoint.y));
+  return true;
+}
+
+function raycastObstacleFloor(baseY) {
+  raycaster.setFromCamera(pointerNDC, camera);
+  dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, baseY + 0.5, 0));
+  return raycaster.ray.intersectPlane(dragPlane, hitPoint);
+}
+
+function pickObstacle() {
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hits = raycaster.intersectObjects(obstacleMeshes, true);
+  for (const h of hits) {
+    if (h.object.userData.obstacle) return h.object.userData.obstacle;
+  }
+  return null;
+}
+
+renderer.domElement.addEventListener('pointerdown', (ev) => {
+  updatePointerNDC(ev);
+  // Right-click or middle-click ALWAYS lets user orbit/pan smoothly!
+  if (ev.button !== 0) return;
+
+  const effTool = (state.tool === 'orbit' && ev.shiftKey) ? 'stir' : state.tool;
+  activeModeOverride = effTool;
+
+  if (effTool === 'orbit') {
+    container.classList.add('dragging');
+    return;
+  }
+
+  // Temporarily disable OrbitControls left-drag while using fluid/obstacle tools
+  controls.enabled = false;
+  pointerDown = true;
+
+  if (effTool === 'stir') {
+    if (raycastFlumePlane(0)) {
+      physics.stirActive = true;
+      physics.stirPos.copy(hitPoint);
+      prevHit.copy(hitPoint);
+      physics.stirVel.set(0, 0, 0);
+      toolSphere.visible = true;
+      toolSphere.position.copy(hitPoint);
+      toolSphere.material.color.set('#38bdf8');
+    }
+  } else if (effTool === 'spawn') {
+    if (raycastFlumePlane(0)) {
+      spawnWaterActive = true;
+      spawnPos.copy(hitPoint);
+      toolSphere.visible = true;
+      toolSphere.position.copy(hitPoint);
+      toolSphere.material.color.set('#34d399');
+    }
+  } else if (effTool === 'obstacle') {
+    const picked = pickObstacle();
+    if (picked) {
+      activeDragObstacle = picked;
+      hoveredObstacle = picked;
+      container.classList.add('dragging');
+    } else {
+      // Clicking empty space in obstacle mode still allows orbiting!
+      controls.enabled = true;
+      pointerDown = false;
+    }
+  }
+});
+
+window.addEventListener('pointermove', (ev) => {
+  updatePointerNDC(ev);
+
+  if (!pointerDown) {
+    if (state.tool === 'obstacle') {
+      hoveredObstacle = pickObstacle();
+      if (hoveredObstacle) {
+        selectionRing.visible = true;
+        const r = hoveredObstacle.type === 'cylinder' ? hoveredObstacle.radius : Math.max(hoveredObstacle.hx, hoveredObstacle.hz);
+        selectionRing.scale.setScalar(r * 2.45);
+        selectionRing.position.set(hoveredObstacle.x, hoveredObstacle.baseY + 0.06, hoveredObstacle.z);
+      } else {
+        selectionRing.visible = false;
+      }
+    } else {
+      selectionRing.visible = false;
+    }
+    return;
+  }
+
+  if (activeModeOverride === 'stir') {
+    if (raycastFlumePlane(0)) {
+      physics.stirVel.subVectors(hitPoint, prevHit).multiplyScalar(18.0);
+      physics.stirVel.clampLength(0, 14.0);
+      prevHit.copy(hitPoint);
+      physics.stirPos.copy(hitPoint);
+      toolSphere.position.copy(hitPoint);
+    }
+  } else if (activeModeOverride === 'spawn') {
+    if (raycastFlumePlane(0)) {
+      spawnPos.copy(hitPoint);
+      toolSphere.position.copy(hitPoint);
+    }
+  } else if (activeModeOverride === 'obstacle' && activeDragObstacle) {
+    if (raycastObstacleFloor(activeDragObstacle.baseY)) {
+      const o = activeDragObstacle;
+      const rad = o.type === 'cylinder' ? o.radius : Math.max(o.hx, o.hz);
+      // Keep obstacles downstream of floodgate and cleanly inside glass walls
+      const nx = Math.max(FLUME.gateX + FLUME.gateHalfThick + rad + 0.14, Math.min(FLUME.xMax - rad - 0.16, hitPoint.x));
+      const nz = Math.max(FLUME.zMin + rad + 0.12, Math.min(FLUME.zMax - rad - 0.12, hitPoint.z));
+      o.vx = (nx - o.x) * 20.0;
+      o.vz = (nz - o.z) * 20.0;
+      o.x = nx;
+      o.z = nz;
+      o.baseY = getFloorHeight(nx);
+      o.mesh.position.set(o.x, o.baseY, o.z);
+      selectionRing.visible = true;
+      selectionRing.scale.setScalar(rad * 2.45);
+      selectionRing.position.set(o.x, o.baseY + 0.06, o.z);
+    }
+  }
+});
+
+window.addEventListener('pointerup', () => {
+  pointerDown = false;
+  physics.stirActive = false;
+  spawnWaterActive = false;
+  if (activeDragObstacle) {
+    activeDragObstacle.vx = 0;
+    activeDragObstacle.vz = 0;
+    activeDragObstacle = null;
+  }
+  toolSphere.visible = false;
+  controls.enabled = true;
+  container.classList.remove('dragging');
+});
+
+// Rotate selected/hovered obstacle with Q / E keys
+window.addEventListener('keydown', (ev) => {
+  if (ev.target.tagName === 'INPUT') return;
+  if (ev.key === '1') setTool('orbit');
+  else if (ev.key === '2') setTool('stir');
+  else if (ev.key === '3') setTool('spawn');
+  else if (ev.key === '4') setTool('obstacle');
+  else if (ev.key === ' ') { ev.preventDefault(); togglePlay(); }
+  else if ((ev.key === 'q' || ev.key === 'Q' || ev.key === 'e' || ev.key === 'E') && (activeDragObstacle || hoveredObstacle)) {
+    const o = activeDragObstacle || hoveredObstacle;
+    o.angle += (ev.key.toLowerCase() === 'q' ? 0.2 : -0.2);
+    o.mesh.rotation.y = o.angle;
+  }
+});
+
+// ============================================================================
+// 8. CAMERA PRESETS & SMOOTH TRANSITIONS
+// ============================================================================
+const CAMERA_VIEWS = {
+  overview: { pos: [ 1.5, 5.2, 14.6], target: [ 0.55, 2.30, 0.0] },
+  gate:     { pos: [-0.2, 4.4,  6.4], target: [-2.10, 3.35, 0.0] },
+  stairs:   { pos: [ 2.1, 3.6,  6.8], target: [ 1.00, 1.45, 0.0] },
+  basin:    { pos: [ 6.8, 3.0,  7.4], target: [ 3.80, 1.15, 0.0] },
+  top:      { pos: [ 0.4, 14.8, 4.4], target: [ 0.40, 1.80, 0.0] }
+};
+
+let camAnim = null;
+function goToCamera(key) {
+  const v = CAMERA_VIEWS[key];
+  if (!v) return;
+  camAnim = {
+    t: 0,
+    dur: 0.65,
+    fromPos: camera.position.clone(),
+    toPos: new THREE.Vector3(...v.pos),
+    fromTarget: controls.target.clone(),
+    toTarget: new THREE.Vector3(...v.target)
+  };
+  document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === key));
+}
+
+// Cancel camera transition if user manually grabs OrbitControls
+controls.addEventListener('start', () => { camAnim = null; });
+
+// ============================================================================
+// 9. UI WIRING & LIVE TELEMETRY
+// ============================================================================
+const TOOL_HINTS = {
+  orbit:    'Left-Drag to orbit • Shift+Drag to stir fluid • Right-Drag to pan • Scroll to zoom',
+  stir:     'Left-Drag inside flume to push & swirl water • Right-Drag to orbit',
+  spawn:    'Hold Left-Click inside flume to inject a pressurized water stream • Right-Drag to orbit',
+  obstacle: 'Hover & Left-Drag obstacles anywhere along ramp/stairs/basin • Q/E to rotate • Right-Drag to orbit'
+};
+
+function setTool(tool) {
+  state.tool = tool;
+  container.className = tool === 'orbit' ? '' : `mode-${tool}`;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+  document.getElementById('dock-hint').textContent = TOOL_HINTS[tool];
+  if (tool !== 'obstacle') selectionRing.visible = false;
+  // Right-click orbits in tool modes; Left-click orbits in Orbit mode
+  controls.mouseButtons = tool === 'orbit'
+    ? { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
+    : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+}
+
+function togglePlay() {
+  state.paused = !state.paused;
+  const btn = document.getElementById('btn-play');
+  const dot = document.getElementById('run-dot');
+  btn.textContent = state.paused ? '▶ Play' : '⏸ Pause';
+  btn.classList.toggle('active', !state.paused);
+  dot.classList.toggle('paused', state.paused);
+}
+
+function setGate(pct) {
+  const clamped = Math.max(0, Math.min(100, pct));
+  state.gateTarget = clamped / 100;
+  document.getElementById('sl-gate').value = clamped;
+  document.getElementById('val-gate').textContent = Math.round(clamped) + '%';
+}
+
+function applyPreset(key) {
+  const p = FLUID_PRESETS[key];
+  if (!p) return;
+  state.preset = key;
+  state.gravity = p.gravity;
+  state.viscosity = p.viscosity;
+  state.surfaceTension = p.surfaceTension;
+  state.vorticity = p.vorticity;
+  state.pressure = p.pressure;
+  state.inflowRate = p.inflow;
+  state.opt = structuredClone(p);
+
+  document.getElementById('sl-gravity').value = p.gravity;
+  document.getElementById('val-gravity').textContent = p.gravity.toFixed(1) + ' m/s²';
+  document.getElementById('sl-visc').value = p.viscosity;
+  document.getElementById('val-visc').textContent = p.viscosity.toFixed(2);
+  document.getElementById('sl-tension').value = p.surfaceTension;
+  document.getElementById('val-tension').textContent = p.surfaceTension.toFixed(2);
+  document.getElementById('sl-vort').value = p.vorticity;
+  document.getElementById('val-vort').textContent = p.vorticity.toFixed(2);
+  document.getElementById('sl-press').value = p.pressure;
+  document.getElementById('val-press').textContent = p.pressure.toFixed(2);
+  document.getElementById('sl-inflow').value = Math.round(p.inflow * 100);
+  document.getElementById('val-inflow').textContent = Math.round(p.inflow * 100) + '%';
+
+  // Update spray tint
+  sprayMat.uniforms.uColor.value.setRGB(...p.foamColor);
+
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === key));
+}
+
+function applyQuality(key) {
+  if (!QUALITY_PRESETS[key]) return;
+  state.quality = key;
+  const q = QUALITY_PRESETS[key];
+  document.getElementById('val-qual').textContent = q.label;
+  document.querySelectorAll('[data-quality]').forEach(b => b.classList.toggle('active', b.dataset.quality === key));
+
+  // Rebuild shadow map size if needed
+  if (keyLight.shadow.mapSize.width !== q.shadowSize) {
+    keyLight.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+    if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; }
+  }
+  createRenderTargets();
+  physics.setQuality(key, true);
+  rebuildFluidGPUBuffers(physics);
+  for (let w = 0; w < 22; w++) physics.step(1 / 60);
+}
+
+function resetObstacles() {
+  for (let i = 0; i < INITIAL_OBSTACLES.length; i++) {
+    const src = INITIAL_OBSTACLES[i];
+    const dst = obstacles[i];
+    dst.x = src.x; dst.z = src.z; dst.angle = src.angle;
+    dst.baseY = getFloorHeight(src.x);
+    dst.vx = 0; dst.vz = 0;
+    dst.mesh.position.set(dst.x, dst.baseY, dst.z);
+    dst.mesh.rotation.y = dst.angle;
+  }
+}
+
+// Wire DOM Controls
+document.getElementById('panel-header').addEventListener('click', () => {
+  const wrap = document.getElementById('panel-wrap');
+  wrap.classList.toggle('collapsed');
+  document.getElementById('btn-collapse').textContent = wrap.classList.contains('collapsed') ? '▸' : '▾';
+});
+
+document.getElementById('btn-play').addEventListener('click', togglePlay);
+document.getElementById('btn-reset').addEventListener('click', () => {
+  resetObstacles();
+  setGate(45);
+  state.gateOpening = 0.45;
+  physics.reset('default');
+  for (let w = 0; w < 22; w++) physics.step(1 / 60);
+});
+document.getElementById('btn-dambreak').addEventListener('click', () => {
+  physics.reset('dambreak');
+  setGate(100);
+  if (state.paused) togglePlay();
+});
+
+document.getElementById('sl-gate').addEventListener('input', (e) => setGate(Number(e.target.value)));
+document.querySelectorAll('[data-gate]').forEach(b => b.addEventListener('click', () => setGate(Number(b.dataset.gate))));
+document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+document.querySelectorAll('[data-quality]').forEach(b => b.addEventListener('click', () => applyQuality(b.dataset.quality)));
+document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => goToCamera(b.dataset.cam)));
+document.querySelectorAll('.tool-btn').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+
+document.querySelectorAll('[data-timescale]').forEach(b => {
+  b.addEventListener('click', () => {
+    state.timeScale = Number(b.dataset.timescale);
+    document.querySelectorAll('[data-timescale]').forEach(x => x.classList.toggle('active', x === b));
+  });
+});
+
+const bindSlider = (id, valId, fmt, fn) => {
+  const el = document.getElementById(id);
+  const out = document.getElementById(valId);
+  el.addEventListener('input', () => {
+    const v = Number(el.value);
+    out.textContent = fmt(v);
+    fn(v);
+  });
+};
+bindSlider('sl-inflow',  'val-inflow',  v => Math.round(v) + '%', v => { state.inflowRate = v / 100; });
+bindSlider('sl-gravity', 'val-gravity', v => v.toFixed(1) + ' m/s²', v => { state.gravity = v; });
+bindSlider('sl-visc',    'val-visc',    v => v.toFixed(2), v => { state.viscosity = v; });
+bindSlider('sl-tension', 'val-tension', v => v.toFixed(2), v => { state.surfaceTension = v; });
+bindSlider('sl-vort',    'val-vort',    v => v.toFixed(2), v => { state.vorticity = v; });
+bindSlider('sl-press',   'val-press',   v => v.toFixed(2), v => { state.pressure = v; });
+
+document.getElementById('btn-recirc').addEventListener('click', (e) => {
+  state.recirculate = !state.recirculate;
+  e.target.classList.toggle('active', state.recirculate);
+  e.target.textContent = `♻ Recirculate: ${state.recirculate ? 'ON' : 'OFF'}`;
+});
+document.getElementById('btn-turbine').addEventListener('click', (e) => {
+  state.turbineEnabled = !state.turbineEnabled;
+  dynamicParts.turbineGroup.visible = state.turbineEnabled;
+  dynamicParts.turbineMounts.visible = state.turbineEnabled;
+  e.target.classList.toggle('active', state.turbineEnabled);
+  e.target.textContent = `⚙ Turbine: ${state.turbineEnabled ? 'ON' : 'OFF'}`;
+});
+document.getElementById('btn-glass').addEventListener('click', (e) => {
+  state.glassVisible = !state.glassVisible;
+  dynamicParts.glassFront.visible = state.glassVisible;
+  dynamicParts.glassBack.visible = state.glassVisible;
+  e.target.classList.toggle('active', state.glassVisible);
+  e.target.textContent = `▭ Glass Walls: ${state.glassVisible ? 'ON' : 'OFF'}`;
+});
+document.getElementById('btn-caustics').addEventListener('click', (e) => {
+  state.causticsEnabled = !state.causticsEnabled;
+  e.target.classList.toggle('active', state.causticsEnabled);
+  e.target.textContent = `✦ Caustics: ${state.causticsEnabled ? 'ON' : 'OFF'}`;
+});
+
+// Window Resize Handler
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  createRenderTargets();
+});
+
+// Live FPS Sparkline Graph
+const fpsCanvas = document.getElementById('fps-graph');
+const fpsCtx = fpsCanvas.getContext('2d');
+const fpsHistory = new Float32Array(56).fill(60);
+let fpsHistIdx = 0;
+
+function drawFpsGraph() {
+  const W = fpsCanvas.width, H = fpsCanvas.height;
+  fpsCtx.clearRect(0, 0, W, H);
+  // 60 FPS guide line
+  fpsCtx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+  fpsCtx.lineWidth = 1;
+  fpsCtx.beginPath();
+  fpsCtx.moveTo(0, H - (60 / 75) * H);
+  fpsCtx.lineTo(W, H - (60 / 75) * H);
+  fpsCtx.stroke();
+
+  fpsCtx.strokeStyle = '#38bdf8';
+  fpsCtx.lineWidth = 1.5;
+  fpsCtx.beginPath();
+  for (let i = 0; i < fpsHistory.length; i++) {
+    const val = fpsHistory[(fpsHistIdx + i) % fpsHistory.length];
+    const x = (i / (fpsHistory.length - 1)) * W;
+    const y = H - Math.min(1, val / 75) * (H - 3) - 1.5;
+    if (i === 0) fpsCtx.moveTo(x, y); else fpsCtx.lineTo(x, y);
+  }
+  fpsCtx.stroke();
+}
+
+// ============================================================================
+// 10. MAIN REAL-TIME SIMULATION & 6-PASS RENDER LOOP
+// ============================================================================
+let lastTime = performance.now();
+let simTime = 0;
+let smoothFps = 60, smoothFrameMs = 16.6, smoothPhysMs = 4.0, smoothRenMs = 3.0;
+let lastStatUpdate = 0;
+
+function uploadParticlesToGPU() {
+  const N = physics.count;
+  const px = physics.px, py = physics.py, pz = physics.pz;
+  const vx = physics.vx, vy = physics.vy, vz = physics.vz;
+  const foam = physics.foam, nCount = physics.nCount;
+  const baseRad = physics.renderRadius;
+
+  for (let i = 0; i < N; i++) {
+    const i4 = i * 4;
+    // Bulk fluid uses smooth overlapping radius; isolated droplets shrink into crisp fine drops!
+    const densityScale = nCount[i] < 6 ? (0.46 + nCount[i] * 0.09) : 1.0;
+    fluidPosRadArr[i4]     = px[i];
+    fluidPosRadArr[i4 + 1] = py[i];
+    fluidPosRadArr[i4 + 2] = pz[i];
+    fluidPosRadArr[i4 + 3] = baseRad * densityScale;
+
+    fluidVelFoamArr[i4]     = vx[i];
+    fluidVelFoamArr[i4 + 1] = vy[i];
+    fluidVelFoamArr[i4 + 2] = vz[i];
+    fluidVelFoamArr[i4 + 3] = foam[i];
+  }
+  fluidGeo.instanceCount = N;
+  fluidPosRadAttr.needsUpdate = true;
+  fluidVelFoamAttr.needsUpdate = true;
+
+  sprayGeo.attributes.position.needsUpdate = true;
+  sprayGeo.attributes.aLife.needsUpdate = true;
+  sprayGeo.attributes.aSize.needsUpdate = true;
+}
+
+function updateMechanicalParts() {
+  // Floodgate leaf position & hydraulic piston rod extension
+  const gateBotY = FLUME.resFloorY + state.gateOpening * FLUME.gateMaxLift;
+  dynamicParts.gateGroup.position.y = gateBotY;
+
+  const gateTopY = gateBotY + FLUME.gateLeafHeight;
+  const gantryY = 7.35;
+  const rodLen = Math.max(0.2, gantryY - gateTopY);
+  const rodMidY = gateTopY + rodLen * 0.5;
+  dynamicParts.pistonLeft.scale.y = rodLen;
+  dynamicParts.pistonLeft.position.set(FLUME.gateX, rodMidY, -1.05);
+  dynamicParts.pistonRight.scale.y = rodLen;
+  dynamicParts.pistonRight.position.set(FLUME.gateX, rodMidY, 1.05);
+
+  // Beacon color: red closed, amber moving, green open
+  const isMoving = Math.abs(state.gateTarget - state.gateOpening) > 0.015;
+  const col = isMoving ? '#fbbf24' : (state.gateOpening < 0.03 ? '#f87171' : '#34d399');
+  dynamicParts.beaconMat.color.set(col);
+  dynamicParts.beaconMat.emissive.set(col);
+
+  // Hydro-turbine rotation
+  dynamicParts.turbineGroup.rotation.z = state.turbineAngle;
+
+  // Automatically place whichever observation glass wall is CLOSER to camera in foreground Pass 6
+  // and the far wall in background Pass 1 so 360-degree viewing refracts accurately!
+  if (state.glassVisible) {
+    const frontCloser = camera.position.z >= 0;
+    const frontDesiredParent = frontCloser ? sceneOverlay : sceneOpaque;
+    const backDesiredParent  = frontCloser ? sceneOpaque  : sceneOverlay;
+    if (dynamicParts.glassFront.parent !== frontDesiredParent) {
+      frontDesiredParent.add(dynamicParts.glassFront);
+    }
+    if (dynamicParts.glassBack.parent !== backDesiredParent) {
+      backDesiredParent.add(dynamicParts.glassBack);
+    }
+  }
+}
+
+function renderSSFRPipeline() {
+  camera.updateMatrixWorld();
+  const invView = camera.matrixWorld;
+  const projScale = (fluidDepthRT.height * 0.5) / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+
+  // PASS 1: Render Opaque Industrial World to HDR sceneRT (+ hardware DepthTexture)
+  renderer.setRenderTarget(sceneRT);
+  renderer.setClearColor('#0c121b', 1);
+  renderer.clear(true, true, false);
+  renderer.render(sceneOpaque, camera);
+
+  // PASS 2: Render Fluid Sphere Impostors to fluidDepthRT (occluded by sceneDepthTex!)
+  fluidDepthMat.uniforms.uViewMatrix.value.copy(camera.matrixWorldInverse);
+  fluidDepthMat.uniforms.uProjMatrix.value.copy(camera.projectionMatrix);
+  fluidDepthMat.uniforms.tSceneDepth.value = sceneRT.depthTexture;
+  fluidDepthMat.uniforms.uNear.value = camera.near;
+  fluidDepthMat.uniforms.uFar.value = camera.far;
+
+  renderer.setRenderTarget(fluidDepthRT);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear(true, true, false);
+  renderer.render(sceneFluidDepth, camera);
+
+  // PASS 3: Render Additive Optical Thickness & Aeration to fluidThickRT
+  fluidThickMat.uniforms.uViewMatrix.value.copy(camera.matrixWorldInverse);
+  fluidThickMat.uniforms.uProjMatrix.value.copy(camera.projectionMatrix);
+  fluidThickMat.uniforms.tSceneDepth.value = sceneRT.depthTexture;
+  fluidThickMat.uniforms.uNear.value = camera.near;
+
+  renderer.setRenderTarget(fluidThickRT);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear(true, false, false);
+  renderer.render(sceneFluidThick, camera);
+
+  // Smooth Thickness (1 separable Gaussian pass -> fluidThickRT)
+  const invFW = 1.0 / fluidDepthRT.width;
+  const invFH = 1.0 / fluidDepthRT.height;
+
+  thickBlurMat.uniforms.tInput.value = fluidThickRT.texture;
+  thickBlurMat.uniforms.uTexelDir.value.set(invFW, 0);
+  renderer.setRenderTarget(fluidThickTempRT);
+  renderer.render(sceneThickBlur, orthoCam);
+
+  thickBlurMat.uniforms.tInput.value = fluidThickTempRT.texture;
+  thickBlurMat.uniforms.uTexelDir.value.set(0, invFH);
+  renderer.setRenderTarget(fluidThickRT);
+  renderer.render(sceneThickBlur, orthoCam);
+
+  // PASS 4: Separable Narrow-Range Bilateral Depth Smoothing (3-4 iterations on Float32 -> glass-smooth!)
+  bilateralMat.uniforms.uProjScale.value = projScale;
+  bilateralMat.uniforms.uWorldRadius.value = physics.renderRadius * 2.55;
+  bilateralMat.uniforms.uRangeThresh.value = physics.renderRadius * 2.35;
+
+  const blurIters = QUALITY_PRESETS[state.quality].blurIters;
+  let readTex = fluidDepthRT.texture;
+  for (let it = 0; it < blurIters; it++) {
+    bilateralMat.uniforms.tInput.value = readTex;
+    bilateralMat.uniforms.uTexelDir.value.set(invFW, 0);
+    renderer.setRenderTarget(fluidDepthTempRT);
+    renderer.render(sceneBilateral, orthoCam);
+
+    bilateralMat.uniforms.tInput.value = fluidDepthTempRT.texture;
+    bilateralMat.uniforms.uTexelDir.value.set(0, invFH);
+    renderer.setRenderTarget(fluidDepthSmoothRT);
+    renderer.render(sceneBilateral, orthoCam);
+    readTex = fluidDepthSmoothRT.texture;
+  }
+
+  // PASS 5: Composite Continuous Water Surface + Refraction + Caustics + Reflections + Foam to Screen
+  // Also writes exact min(sceneDepth, fluidDepth) into screen depth buffer!
+  const cu = compositeMat.uniforms;
+  cu.tSceneColor.value = sceneRT.texture;
+  cu.tSceneDepth.value = sceneRT.depthTexture;
+  cu.tFluidSmooth.value = fluidDepthSmoothRT.texture;
+  cu.tFluidThick.value = fluidThickRT.texture;
+  cu.uInvViewMatrix.value.copy(invView);
+  cu.uTexelSize.value.set(invFW, invFH);
+  cu.uNear.value = camera.near;
+  cu.uFar.value = camera.far;
+  cu.uTanHalfFov.value = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+  cu.uAspect.value = camera.aspect;
+  cu.uTime.value = simTime;
+
+  const opt = state.opt;
+  cu.uAbsorption.value.set(...opt.absorption);
+  cu.uScatter.value.set(...opt.scatter);
+  cu.uSSS.value.set(...opt.sss);
+  cu.uFoamColor.value.set(...opt.foamColor);
+  cu.uF0.value = opt.f0;
+  cu.uMetallic.value = opt.metallic;
+  cu.uRoughness.value = opt.roughness;
+  cu.uRefraction.value = opt.refraction;
+  cu.uFoamScale.value = opt.foamScale;
+  cu.uCausticsMult.value = state.causticsEnabled ? opt.causticsMult : 0.0;
+  cu.uEmissive.value = opt.emissive;
+
+  renderer.setRenderTarget(null);
+  renderer.clear(true, true, false);
+  renderer.render(sceneComposite, orthoCam);
+
+  // PASS 6: Render Transparent Foreground Glass Observation Wall, Ballistic Spray & Tool Gizmos
+  // Depth-tested directly against the exact composite depth buffer written in Pass 5!
+  sprayMat.uniforms.uViewMatrix.value.copy(camera.matrixWorldInverse);
+  sprayMat.uniforms.uProjMatrix.value.copy(camera.projectionMatrix);
+  sprayMat.uniforms.uProjScale.value = (renderer.domElement.height * 0.5) / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+  renderer.render(sceneOverlay, camera);
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+
+  const frameDt = Math.min((now - lastTime) * 0.001, 0.05);
+  lastTime = now;
+
+  // Smooth camera preset animation
+  if (camAnim) {
+    camAnim.t += frameDt;
+    const u = Math.min(1, camAnim.t / camAnim.dur);
+    const e = 1 - Math.pow(1 - u, 3);
+    camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);
+    controls.target.lerpVectors(camAnim.fromTarget, camAnim.toTarget, e);
+    if (u >= 1) camAnim = null;
+  }
+  controls.update();
+
+  // Interactive mouse water emitter
+  if (spawnWaterActive && !state.paused) {
+    const jetDir = new THREE.Vector3(1.6, -2.2, 0);
+    physics.spawnJet(spawnPos, jetDir, 8);
+  }
+
+  // Physics Step
+  const tPhys0 = performance.now();
+  if (!state.paused) {
+    simTime += frameDt * state.timeScale;
+    physics.step(frameDt);
+  }
+  const physMs = performance.now() - tPhys0;
+
+  // Sync mechanical flume parts & GPU particle buffers
+  updateMechanicalParts();
+  uploadParticlesToGPU();
+
+  // Render 6-Pass SSFR Pipeline
+  const tRen0 = performance.now();
+  renderSSFRPipeline();
+  const renMs = performance.now() - tRen0;
+
+  // Live Performance Telemetry
+  const frameMs = frameDt * 1000;
+  const instFps = frameDt > 0 ? 1 / frameDt : 60;
+  smoothFps = smoothFps * 0.90 + instFps * 0.10;
+  smoothFrameMs = smoothFrameMs * 0.90 + frameMs * 0.10;
+  smoothPhysMs = smoothPhysMs * 0.90 + physMs * 0.10;
+  smoothRenMs = smoothRenMs * 0.90 + renMs * 0.10;
+
+  if (now - lastStatUpdate > 140) {
+    lastStatUpdate = now;
+    const fpsEl = document.getElementById('stat-fps');
+    const rFps = Math.round(smoothFps);
+    fpsEl.textContent = String(rFps);
+    fpsEl.style.color = rFps >= 50 ? 'var(--good)' : (rFps >= 30 ? 'var(--warn)' : 'var(--bad)');
+    document.getElementById('stat-frame').textContent = smoothFrameMs.toFixed(1) + 'ms';
+    document.getElementById('stat-phys').textContent = smoothPhysMs.toFixed(1) + 'ms';
+    document.getElementById('stat-ren').textContent = smoothRenMs.toFixed(1) + 'ms';
+    document.getElementById('stat-parts').textContent = String(physics.count);
+    document.getElementById('stat-basin').textContent = state.basinDepth.toFixed(2) + 'm';
+    const rpm = Math.round(Math.abs(state.turbineOmega) * 60 / (Math.PI * 2));
+    document.getElementById('stat-rpm').textContent = rpm + ' RPM';
+
+    fpsHistory[fpsHistIdx] = smoothFps;
+    fpsHistIdx = (fpsHistIdx + 1) % fpsHistory.length;
+    drawFpsGraph();
+  }
+}
+
+// Expose minimal debug hooks for automated browser inspection
+window.__FLUME_DEBUG__ = { state, physics, obstacles, setGate, applyPreset, applyQuality, goToCamera, setTool };
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

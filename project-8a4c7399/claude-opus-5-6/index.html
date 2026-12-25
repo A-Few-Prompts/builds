@@ -1,0 +1,1917 @@
+<!DOCTYPE html>
+<!-- Linework. All geometry, textures and sound are generated in this file.
+     Uses three.js r170 (MIT licence, https://github.com/mrdoob/three.js) from the jsDelivr CDN. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linework: automated factory sandbox</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='2' fill='%232b5448'/%3E%3Cpath d='M3 5h7v6h3' stroke='%23eeb11c' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{--pan:#ece5d4;--pan2:#dfd6c1;--hi:#f7f2e6;--ink:#1d2b27;--mut:#625f51;--line:#c9bea4;--acc:#c24a16;--grn:#2b5448;--ok:#27734f;--warn:#96610d;--bad:#ab2c1a;--sh:0 1px 0 #fff8 inset,0 6px 18px #15120a33;--f:Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#b9b1a0;color:var(--ink);font:400 13px/1.35 var(--f);-webkit-font-smoothing:antialiased}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{cursor:not-allowed;opacity:.45}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.pan{position:fixed;background:var(--pan);border:1px solid #a99c7e;border-radius:4px;box-shadow:var(--sh)}
+.num{font-variant-numeric:tabular-nums}
+.ui{transition:opacity .25s,transform .25s}
+body.clean .ui{opacity:0;pointer-events:none;visibility:hidden}
+
+#top{left:10px;right:10px;top:10px;height:48px;display:flex;align-items:stretch;z-index:5}
+#top>*{display:flex;align-items:center;border-right:1px solid var(--line);padding:0 13px;white-space:nowrap}
+#top>:last-child{border-right:0}
+#brand{gap:9px;font-size:17px;font-weight:700;letter-spacing:.02em;color:var(--grn);padding-left:12px}
+#brand svg{width:20px;height:20px}
+.kpi{flex-direction:column;align-items:flex-start!important;justify-content:center;line-height:1.12;min-width:86px}
+.kpi b{font-size:17px;font-weight:600}
+.kpi span{font-size:11.5px;color:var(--mut)}
+#pw{min-width:158px}
+#pw .bar{width:132px;height:6px;margin-top:4px}
+.bar{height:6px;background:#c5b99d;border-radius:3px;overflow:hidden;display:flex;gap:2px}
+.bar i{display:block;height:100%;background:var(--grn);width:0}
+.grow{flex:1;border-right:0!important}
+.segc{display:inline-flex;border:1px solid #a99c7e;border-radius:3px;overflow:hidden;background:var(--hi)}
+.segc button{min-width:32px;height:28px;padding:0 8px;border-right:1px solid var(--line)}
+.segc button:last-child{border-right:0}
+.segc button:hover{background:#fff}
+.segc button.on{background:var(--grn);color:#fff}
+#tools{gap:4px;padding-right:8px!important}
+.ic{width:32px;height:32px;border-radius:3px;display:grid;place-items:center}
+.ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ic:hover{background:var(--hi)}
+.ic.on{background:var(--grn);color:#fff}
+
+#left{left:10px;top:68px;width:254px;max-height:calc(100vh - 208px);overflow:auto;scrollbar-width:thin;scrollbar-color:#a99c7e transparent}
+#left section{padding:10px 12px;border-bottom:1px solid var(--line)}
+#left section:last-child{border:0}
+h2{font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+h2 span{font-weight:400;font-size:12px;color:var(--mut)}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:54px;overflow:visible}
+.chart .tip{position:absolute;top:-6px;background:var(--ink);color:#fff;font-size:11.5px;padding:2px 6px;border-radius:2px;pointer-events:none;transform:translateX(-50%);white-space:nowrap;display:none}
+.chart .ax{font-size:10.5px;fill:var(--mut)}
+.att{display:block;width:100%;text-align:left;padding:5px 7px;margin:0 -7px;border-radius:3px;width:calc(100% + 14px)}
+.att:hover{background:var(--hi)}
+.att b{font-weight:600;display:flex;gap:6px;align-items:center}
+.att b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.att span{color:var(--mut);display:block;padding-left:14px;font-size:12px}
+table{width:100%;border-collapse:collapse}
+th{font-weight:400;color:var(--mut);font-size:11.5px;text-align:right;padding-bottom:3px}
+th:first-child,td:first-child{text-align:left}
+td{text-align:right;padding:1.5px 0;border-top:1px solid #d6ccb5}
+td img{width:20px;height:20px;vertical-align:-5px;margin-right:6px}
+
+#insp{right:10px;top:68px;width:272px;max-height:calc(100vh - 208px);overflow:auto;scrollbar-width:thin;display:none}
+#insp header{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+#insp header img{width:46px;height:46px;background:var(--pan2);border-radius:3px}
+#insp h3{font-size:16px;font-weight:600;line-height:1.15}
+.st{font-size:12.5px;display:flex;align-items:center;gap:5px;color:var(--mut)}
+.st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,#888)}
+.x{margin-left:auto;align-self:flex-start;width:24px;height:24px;border-radius:3px;font-size:18px;line-height:1}
+.x:hover{background:var(--hi)}
+#insp .body{padding:10px 12px;display:grid;gap:11px}
+.f{display:grid;gap:4px}
+.f>label,.f>.l{display:flex;justify-content:space-between;color:var(--mut)}
+.f>label b,.f>.l b{color:var(--ink);font-weight:600}
+.note{color:var(--mut);font-size:12px}
+input[type=range]{appearance:none;width:100%;height:18px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:#b9ad90;border-radius:2px}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:18px;margin-top:-7px;background:var(--grn);border:0;border-radius:2px}
+input[type=range]::-moz-range-track{height:4px;background:#b9ad90;border-radius:2px}
+input[type=range]::-moz-range-thumb{width:12px;height:18px;background:var(--grn);border:0;border-radius:2px}
+select{width:100%;height:28px;border:1px solid #a99c7e;border-radius:3px;background:var(--hi);padding:0 6px}
+.row{display:grid;grid-template-columns:58px 1fr;align-items:center;gap:6px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+.kv span{color:var(--mut)}.kv b{font-weight:600;text-align:right}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.btn{height:30px;border:1px solid #a99c7e;border-radius:3px;background:var(--hi);display:flex;align-items:center;justify-content:center;gap:7px;padding:0 10px}
+.btn:hover:not(:disabled){background:#fff}
+.btn kbd,.k{font:400 11px var(--f);color:var(--mut)}
+.btn.dng{color:var(--bad)}
+.sw{display:flex;justify-content:space-between;align-items:center;width:100%;height:26px}
+.sw i{width:34px;height:18px;border-radius:9px;background:#a99c7e;position:relative;transition:background .15s}
+.sw i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on i{background:var(--ok)}.sw.on i::after{left:18px}
+
+#dock{left:50%;bottom:10px;transform:translateX(-50%);display:flex;max-width:calc(100vw - 20px);overflow-x:auto;scrollbar-width:none;z-index:4}
+#dock .g{display:flex;padding:6px;gap:2px;border-right:1px solid var(--line)}
+#dock .g:last-child{border:0}
+.it{width:62px;height:74px;border-radius:3px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:4px;line-height:1.05;font-size:11.5px;flex:none}
+.it img{width:52px;height:46px;object-fit:contain;position:absolute;top:3px}
+.it svg{position:absolute;top:14px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.it .k{position:absolute;right:4px;top:2px}
+.it:hover{background:var(--hi)}
+.it.on{background:var(--grn);color:#fff}.it.on .k{color:#dfe8d8}
+.it.poor{opacity:.5}
+#tip{left:50%;bottom:112px;transform:translateX(-50%);padding:7px 12px;max-width:min(560px,calc(100vw - 20px));display:none;gap:12px;align-items:baseline;z-index:4}
+#tip b{font-weight:600;white-space:nowrap}#tip span{color:var(--mut)}#tip em{font-style:normal;white-space:nowrap}
+#tip.bad{border-color:var(--bad)}#tip.bad em{color:var(--bad)}
+
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;z-index:9;pointer-events:none}
+#toast div{background:var(--ink);color:#fbf7ec;padding:7px 13px;border-radius:3px;animation:in .2s}
+#toast div.bad{background:var(--bad)}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+#menu{left:10px;top:64px;width:238px;padding:6px;display:none;z-index:8}
+#menu button{display:flex;justify-content:space-between;width:100%;padding:7px 9px;border-radius:3px;text-align:left}
+#menu button:hover:not(:disabled){background:var(--hi)}#menu hr{border:0;border-top:1px solid var(--line);margin:5px 0}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+#labels div{position:absolute;left:0;top:0;background:var(--ink);color:#fbf7ec;font-size:11.5px;line-height:1.2;padding:3px 7px;border-radius:2px;white-space:nowrap;border-left:4px solid var(--c)}
+#follow{left:50%;top:68px;transform:translateX(-50%);padding:6px 8px 6px 12px;display:none;gap:12px;align-items:center;z-index:4}
+#help{inset:0;margin:auto;width:min(620px,calc(100vw - 24px));height:fit-content;max-height:calc(100vh - 24px);overflow:auto;padding:18px 20px;display:none;z-index:10}
+#help h2{font-size:18px}#help .c{display:grid;grid-template-columns:1fr 1fr;gap:4px 26px;margin:10px 0 14px}
+#help .c div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:3px 0}
+#help p{margin-bottom:8px;max-width:64ch}
+#rect{position:fixed;display:none}
+#boot{position:fixed;inset:0;background:#b9b1a0;display:grid;place-content:center;text-align:center;z-index:20;transition:opacity .5s;font-size:15px;color:var(--grn);gap:6px}
+#boot b{font-size:30px}
+@media(max-width:1500px){.it{width:51px;font-size:11px}.it img{width:46px}}
+@media(max-width:1240px){.kpi.opt{display:none!important}#top>*{padding:0 9px}}
+@media(max-width:900px){#left{display:none}body.showleft #left{display:block}.kpi.opt2{display:none!important}#insp{width:240px}#brand span{display:none}#dock{left:10px;right:10px;transform:none}}
+@media(max-width:620px){#top{overflow-x:auto;scrollbar-width:none}.grow{display:none!important}#insp{top:auto;bottom:112px;max-height:44vh;left:10px;width:auto}#help .c{grid-template-columns:1fr}}
+@media(max-height:760px){.it{height:62px}.it img{height:36px}.it svg{top:8px}#tip{bottom:98px}#left,#insp{max-height:calc(100vh - 160px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./studio-three/three.module.js","three/addons/":"./studio-three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Factory floor"></canvas>
+<div id="labels" class="ui"></div>
+<div id="top" class="pan ui">
+  <button id="brand" title="Plant menu" aria-haspopup="true"><svg viewBox="0 0 16 16"><path d="M2 4.5h7v7h5" stroke="#c24a16" stroke-width="2.6" fill="none"/><circle cx="2.6" cy="11.5" r="1.5" fill="#2b5448"/></svg><span>Linework</span><svg viewBox="0 0 16 16" style="width:12px"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+  <div class="kpi"><b class="num" id="kMoney">0</b><span id="kNet">0 per min</span></div>
+  <div class="kpi"><b class="num" id="kRate">0</b><span>drives per min</span></div>
+  <div class="kpi opt"><b class="num" id="kShip">0</b><span>units shipped</span></div>
+  <div class="kpi opt"><b class="num" id="kYield">100%</b><span>first-pass yield</span></div>
+  <div class="kpi opt2" id="pw"><span id="kPow">0 of 0 kW</span><div class="bar"><i id="pBar"></i></div></div>
+  <div class="grow"></div>
+  <div class="kpi opt"><b class="num" id="kClock">00:00</b><span id="kFps">60 fps</span></div>
+  <div><div class="segc" id="speed" role="group" aria-label="Simulation speed"><button data-s="0" title="Pause (Space)">❚❚</button><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button><button data-s="8">8×</button></div></div>
+  <div id="tools"></div>
+</div>
+<div id="menu" class="pan ui"></div>
+<aside id="left" class="pan ui">
+  <section><h2><span id="oName" style="font-size:14px;color:var(--ink);font-weight:600"></span><span id="oCount" class="num"></span></h2><div class="bar"><i id="oBar" style="background:var(--acc)"></i></div><div class="note" id="oPay" style="margin-top:4px"></div></section>
+  <section><h2>Needs attention</h2><div id="att"></div></section>
+  <section><h2>Drives per minute<span class="num" id="c1v"></span></h2><div class="chart" id="c1"></div></section>
+  <section><h2>Power draw, kW<span class="num" id="c2v"></span></h2><div class="chart" id="c2"></div></section>
+  <section><h2>Goods</h2><table><thead><tr><th>Item</th><th>Made/min</th><th>On floor</th></tr></thead><tbody id="goods"></tbody></table></section>
+</aside>
+<aside id="insp" class="pan ui" aria-label="Machine settings"></aside>
+<div id="follow" class="pan ui"><span id="folT"></span><button class="btn" id="folX">Stop following</button></div>
+<div id="tip" class="pan ui"><b></b><span></span><em class="num"></em></div>
+<nav id="dock" class="pan ui" aria-label="Build"></nav>
+<div id="toast"></div>
+<div id="help" class="pan" role="dialog" aria-label="Controls"></div>
+<div id="boot"><b>Linework</b><span id="bootT">Commissioning the plant…</span></div>
+<script>addEventListener('error',e=>{const b=document.getElementById('bootT');if(b&&!window.LINEWORK)b.textContent='Could not start: '+(e.message||'the three.js library did not load. Check your connection and reload.')},true)</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+
+/* ════════════════════════════════════════════════════════════════════
+   SIMULATION — no rendering in this section. Everything on screen is a
+   read-out of this state; nothing is keyframed or scripted.
+   Directions: 0=+X  1=+Z  2=-X  3=-Z.  One cell = one belt length.
+   ════════════════════════════════════════════════════════════════════ */
+const DX = [1, 0, -1, 0], DZ = [0, 1, 0, -1];
+const opp = d => (d + 2) & 3, leftOf = d => (d + 3) & 3, rightOf = d => (d + 1) & 3;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const seg = (t, a, b) => smooth((t - a) / (b - a));
+const BELT_V = 1.5;            // cells per second at 100 %
+const GRID_KW = 620;           // contracted grid supply
+const ENERGY_PRICE = 0.0035;   // credits per kW·s
+const MAXW = 84, MAXH = 40;    // largest hall
+
+const ITEMS = {
+  iron:    { name: 'Iron ore',     len: .36, cost: 4,  value: 2,  raw: true, ui: '#8a5a44' },
+  copper:  { name: 'Copper ore',   len: .36, cost: 6,  value: 3,  raw: true, ui: '#3f8f7f' },
+  polymer: { name: 'Polymer',      len: .38, cost: 3,  value: 1,  raw: true, ui: '#4b86b4' },
+  steel:   { name: 'Steel ingot',  len: .46, value: 9,  ui: '#7d8589' },
+  cuingot: { name: 'Copper ingot', len: .46, value: 12, ui: '#b8683a' },
+  housing: { name: 'Housing',      len: .46, value: 18, ui: '#5d6a70' },
+  coil:    { name: 'Coil',         len: .44, value: 22, ui: '#c98242' },
+  shell:   { name: 'Shell',        len: .46, value: 10, ui: '#d8622b' },
+  motor:   { name: 'Motor',        len: .5,  value: 52, ui: '#8a6f4a' },
+  drive:   { name: 'Drive unit',   len: .54, value: 78, ui: '#c24f1d' },
+  carton:  { name: 'Carton',       len: .74, value: 190, ui: '#b48a55' },
+};
+const ITEM_KEYS = Object.keys(ITEMS);
+const RAWS = ['iron', 'copper', 'polymer'];
+
+const RECIPES = {
+  smeltFe: { name: 'Steel ingot',  in: { iron: 1 },             out: 'steel',   time: 2.8, hot: 1 },
+  smeltCu: { name: 'Copper ingot', in: { copper: 1 },           out: 'cuingot', time: 2.8, hot: 1 },
+  stamp:   { name: 'Housing',      in: { steel: 1 },            out: 'housing', time: 2.4 },
+  wind:    { name: 'Coil',         in: { cuingot: 1 },          out: 'coil',    time: 5.2 },
+  mould:   { name: 'Shell',        in: { polymer: 1 },          out: 'shell',   time: 3.1 },
+  motor:   { name: 'Motor',        in: { housing: 1, coil: 1 }, out: 'motor',   time: 3.4 },
+  drive:   { name: 'Drive unit',   in: { motor: 1, shell: 1 },  out: 'drive',   time: 3.2 },
+  pack:    { name: 'Carton of 2',  in: { drive: 2 },            out: 'carton',  time: 8.6 },
+};
+
+/* in: [i, j, local movement direction on entry]   out: [i, j], always leaves toward local +X */
+const DEF = {
+  belt:     { name: 'Conveyor',         kind: 'track', w: 1, d: 1, cost: 10,   kw: .6, key: '1', blurb: 'Drag to lay a run. Belts merge when one feeds another from the side.' },
+  splitter: { name: 'Splitter',         kind: 'track', w: 1, d: 1, cost: 120,  kw: 1.5, key: '2', blurb: 'Deals items evenly between its open exits.' },
+  sorter:   { name: 'Sorter',           kind: 'track', w: 1, d: 1, cost: 240,  kw: 2.5, key: '3', blurb: 'Reads each item and routes it by your rules.' },
+  junction: { name: 'Crossover',        kind: 'track', w: 1, d: 1, cost: 90,   kw: 1, blurb: 'Lets two lines cross without mixing.' },
+  scanner:  { name: 'Vision scanner',   kind: 'track', w: 1, d: 1, cost: 320,  kw: 3, blurb: 'Inspects and tags defects so a sorter can reject them.' },
+  arm:      { name: 'Transfer robot',   kind: 'arm',   w: 1, d: 1, cost: 650,  kw: 9, idle: 1.5, key: '4', blurb: 'Picks from the cell behind it, places in the cell ahead.' },
+  source:   { name: 'Dispenser',        kind: 'source', w: 3, d: 3, cost: 900, kw: 8, idle: 1, out: [2, 1], key: '5', blurb: 'Meters raw material onto the line. Bulk is bought automatically.' },
+  furnace:  { name: 'Induction furnace', kind: 'craft', w: 4, d: 3, cost: 2600, kw: 95, idle: 12, recipes: ['smeltFe', 'smeltCu'], auto: true, defect: 0, in: [[0, 1, 0]], out: [3, 1], key: '6', blurb: 'Melts ore and casts it into ingots.' },
+  press:    { name: 'Stamping press',   kind: 'craft', w: 3, d: 3, cost: 2200, kw: 55, idle: 5, recipes: ['stamp'], defect: .035, in: [[0, 1, 0]], out: [2, 1], key: '7', blurb: 'Stamps steel ingots into motor housings.' },
+  winder:   { name: 'Coil winder',      kind: 'craft', w: 3, d: 3, cost: 1900, kw: 28, idle: 3, recipes: ['wind'], defect: .035, in: [[0, 1, 0]], out: [2, 1], blurb: 'Draws copper into wire and winds coils. Slow, so run two.' },
+  moulder:  { name: 'Injection moulder', kind: 'craft', w: 4, d: 3, cost: 2100, kw: 42, idle: 6, recipes: ['mould'], defect: .02, in: [[0, 1, 0]], out: [3, 1], blurb: 'Moulds polymer into drive shells.' },
+  assembler:{ name: 'Assembly cell',    kind: 'craft', w: 5, d: 5, cost: 4800, kw: 48, idle: 6, recipes: ['motor', 'drive'], defect: .015, in: [[0, 2, 0], [2, 0, 1], [2, 4, 3]], out: [4, 2], key: '8', blurb: 'Two robots join two parts. Feed the back or either side.' },
+  packager: { name: 'Packager',         kind: 'craft', w: 4, d: 3, cost: 2400, kw: 22, idle: 3, recipes: ['pack'], defect: 0, in: [[0, 1, 0]], out: [3, 1], key: '9', blurb: 'Erects, fills and tapes a carton for every two drives.' },
+  storage:  { name: 'Buffer store',     kind: 'store', w: 4, d: 3, cost: 1200, kw: 6, idle: 2, in: [[0, 1, 0]], out: [3, 1], cap: 48, blurb: 'Holds 48 items, first in first out. Absorbs line surges.' },
+  dock:     { name: 'Dispatch lift',    kind: 'dock', w: 5, d: 3, cost: 3000, kw: 18, idle: 2, in: [[0, 1, 0]], key: '0', blurb: 'Palletises goods and lowers full pallets to the loading level.' },
+  recycler: { name: 'Shredder',         kind: 'sink', w: 3, d: 3, cost: 800, kw: 20, idle: 1, in: [[0, 1, 0], [1, 0, 1], [1, 2, 3], [2, 1, 2]], blurb: 'Shreds rejects for a little scrap value.' },
+  generator:{ name: 'Gas generator',    kind: 'gen', w: 4, d: 3, cost: 3600, kw: 0, supply: 300, blurb: 'Adds up to 300 kW. Burns fuel in proportion to load.' },
+};
+const TYPES = Object.keys(DEF);
+const CFG_KEYS = ['speed', 'on', 'recipe', 'mat', 'limit', 'rules', 'filter', 'reach', 'release', 'reserve'];
+const isTrack = e => e && e.kind === 'track';
+
+const footprint = (type, dir) => { const D = DEF[type]; return dir & 1 ? [D.d, D.w] : [D.w, D.d]; };
+/* local offset from footprint centre → world offset */
+const rotOff = (lx, lz, d) => d === 0 ? [lx, lz] : d === 1 ? [-lz, lx] : d === 2 ? [-lx, -lz] : [lz, -lx];
+function cellOf(type, x, z, dir, i, j) {
+  const D = DEF[type], [fw, fd] = footprint(type, dir);
+  const [ox, oz] = rotOff(i + .5 - D.w / 2, j + .5 - D.d / 2, dir);
+  return [Math.floor(x + fw / 2 + ox + 1e-6), Math.floor(z + fd / 2 + oz + 1e-6)];
+}
+const portsOf = (type, x, z, dir) => {
+  const D = DEF[type], r = { in: [], out: null };
+  (D.in || []).forEach(([i, j, m]) => { const c = cellOf(type, x, z, dir, i, j); r.in.push({ x: c[0], z: c[1], m: (m + dir) & 3 }); });
+  if (D.out) { const c = cellOf(type, x, z, dir, D.out[0], D.out[1]); r.out = { x: c[0], z: c[1], m: dir }; }
+  return r;
+};
+
+class World {
+  constructor(w = 48, h = 32) { this.reset(w, h); }
+  reset(w, h) {
+    this.w = w; this.h = h;
+    this.grid = new Array(MAXW * MAXH).fill(null);
+    this.ents = []; this.byId = new Map();
+    this.nextId = 1; this.nextItem = 1; this.t = 0; this.topo = 1;
+    this.money = 30000; this.free = false;
+    this.sat = 1; this.demand = 0; this.supply = GRID_KW; this.genLoad = 0;
+    this.made = {}; this.used = {}; this.bucketM = []; this.bucketU = [];
+    ITEM_KEYS.forEach(k => { this.made[k] = 0; this.used[k] = 0; });
+    this.cur = { m: {}, u: {} }; this.secT = 0;
+    this.shipped = 0; this.shipVal = 0; this.rejects = 0; this.defects = 0; this.badShipped = 0; this.income = 0; this.spend = 0;
+    this.incomeWin = []; this.hist = []; this.histT = 0; this.liveT = 0;
+    this.trackId = 0; this.events = []; this.order = { n: 1, need: 16, got: 0, reward: 1200 };
+    this.beltMul = 1;
+    this.onEvent = null;
+  }
+  emit(type, e, data) { if (this.onEvent) this.onEvent(type, e, data); }
+  inside(x, z) { return x >= 0 && z >= 0 && x < this.w && z < this.h; }
+  at(x, z) { return this.inside(x, z) ? this.grid[z * MAXW + x] : null; }
+  pay(v) { this.money += v; if (v > 0) { this.income += v; this.cur.inc = (this.cur.inc || 0) + v; } else { this.spend -= v; this.cur.exp = (this.cur.exp || 0) - v; } }
+
+  /* ── construction ── */
+  canPlace(type, x, z, dir, ignore) {
+    const [fw, fd] = footprint(type, dir), rep = [];
+    const track = DEF[type].kind === 'track';
+    for (let j = 0; j < fd; j++) for (let i = 0; i < fw; i++) {
+      if (!this.inside(x + i, z + j)) return { ok: false, why: 'Outside the hall' };
+      const e = this.at(x + i, z + j);
+      if (e && e !== ignore) {
+        if (track && isTrack(e)) rep.push(e); else return { ok: false, why: 'Blocked by ' + DEF[e.type].name.toLowerCase() };
+      }
+    }
+    return { ok: true, rep };
+  }
+  place(type, x, z, dir, cfg) {
+    cfg = cfg || {};
+    const c = this.canPlace(type, x, z, dir);
+    if (!c.ok) return null;
+    const D = DEF[type], [fw, fd] = footprint(type, dir);
+    const old = c.rep[0];
+    const e = { id: this.nextId++, type, kind: D.kind, x, z, dir, fw, fd, cx: x + fw / 2, cz: z + fd / 2, D,
+      speed: 1, on: true, status: 'idle', util: { w: 0, s: 0, b: 0 }, full: 0, count: 0, seed: Math.random() * 100 };
+    e.ports = portsOf(type, x, z, dir);
+    if (D.kind === 'track') {
+      e.items = old && old.items && type !== 'junction' ? old.items : [];
+      e.items.forEach(it => { if (it.m === opp(dir) || type !== 'belt') it.m = dir; it.o = undefined; });
+      if (type !== 'belt') e.items.length = Math.min(1, e.items.length);
+      e.phase = old ? old.phase || 0 : 0; e.last = -1; e.wait = [-9, -9, -9, -9]; e.rr = 0; e.flash = 0;
+      if (type === 'sorter') e.rules = { L: 'defect', F: 'rest', R: 'none' };
+      if (type === 'junction') e.lanes = [[], []];
+      if (type === 'scanner') { e.bad = 0; }
+    }
+    if (D.kind === 'craft') { e.recipe = D.auto ? 'auto' : D.recipes[0]; e.inv = {}; e.pad = {}; e.outq = []; e.prog = -1; e.job = null; e.carry = 0; e.defects = 0; }
+    if (D.kind === 'source') { e.mat = 'iron'; e.stock = 60; e.limit = 8; e.tm = 0; e.order = 0; e.live = 0; e.outq = []; }
+    if (D.kind === 'store') { e.inv = []; e.release = true; e.reserve = 0; e.tm = 0; }
+    if (D.kind === 'dock') { e.queue = []; e.pallet = []; e.prog = -1; e.job = null; e.lift = -1; e.value = 0; }
+    if (D.kind === 'sink') { e.queue = []; e.prog = -1; e.job = null; e.value = 0; }
+    if (D.kind === 'arm') { e.filter = 'any'; e.reach = 1; e.ph = 0; e.tm = 0; e.held = null; e.yaw = 1; }
+    if (D.kind === 'gen') { e.load = 0; e.spin = 0; }
+    for (const k of CFG_KEYS) if (cfg[k] !== undefined) e[k] = k === 'rules' ? { ...cfg[k] } : cfg[k];
+    if (old) this.remove(old, true);
+    for (let j = 0; j < fd; j++) for (let i = 0; i < fw; i++) this.grid[(z + j) * MAXW + x + i] = e;
+    this.ents.push(e); this.byId.set(e.id, e); this.topo++;
+    return e;
+  }
+  remove(e) {
+    for (let j = 0; j < e.fd; j++) for (let i = 0; i < e.fw; i++) {
+      const k = (e.z + j) * MAXW + e.x + i; if (this.grid[k] === e) this.grid[k] = null;
+    }
+    const i = this.ents.indexOf(e); if (i >= 0) this.ents.splice(i, 1);
+    this.byId.delete(e.id); e.dead = true; this.topo++;
+  }
+  cfgOf(e) { const c = {}; for (const k of CFG_KEYS) if (e[k] !== undefined) c[k] = k === 'rules' ? { ...e[k] } : e[k]; return c; }
+  ser(e) { return { type: e.type, x: e.x, z: e.z, dir: e.dir, cfg: this.cfgOf(e) }; }
+  save() { return { v: 1, w: this.w, h: this.h, money: Math.round(this.money), free: this.free, ents: this.ents.map(e => this.ser(e)) }; }
+  load(s) {
+    this.reset(clamp(s.w | 0, 24, MAXW), clamp(s.h | 0, 24, MAXH)); this.money = +s.money || 0; this.free = !!s.free;
+    for (const q of s.ents) if (DEF[q.type]) this.place(q.type, q.x | 0, q.z | 0, q.dir & 3, q.cfg || {});
+  }
+
+  /* ── item hand-off ── */
+  newItem(type, src, parents) {
+    const it = { id: this.nextItem++, type, bad: false, scan: 0, p: 0, m: 0, o: undefined, heat: 0, src: src ? src.id : 0, born: this.t };
+    if (parents) { it.born = Math.min(...parents.map(q => q.born)); if (parents.some(q => q.id === this.trackId)) this.trackId = it.id; }
+    return it;
+  }
+  gap(a, b) { return (ITEMS[a.type].len + ITEMS[b.type].len) / 2 + .03; }
+  /* may this machine take the item into stock right now? */
+  wants(e, it) {
+    if (!e.on && e.kind !== 'store') return false;
+    if (e.kind === 'craft') {
+      const rs = e.recipe === 'auto' ? e.D.recipes : [e.recipe];
+      let need = 0; for (const r of rs) if (RECIPES[r].in[it.type]) need = Math.max(need, RECIPES[r].in[it.type]);
+      if (!need) return false;
+      if (e.recipe === 'auto') { let n = 0; for (const k in e.inv) n += e.inv[k].length; return n < 3; }
+      return (e.inv[it.type] ? e.inv[it.type].length : 0) < need * 2 + (need > 1 ? 0 : 1);
+    }
+    if (e.kind === 'store') return e.inv.length < e.D.cap;
+    if (e.kind === 'dock') return e.queue.length < 2 && !ITEMS[it.type].raw;
+    if (e.kind === 'sink') return e.queue.length < 3;
+    return false;
+  }
+  give(e, it, m) {
+    if (e.kind === 'craft') { (e.inv[it.type] = e.inv[it.type] || []).push(it); if (m !== undefined) { const i = e.ports.in.findIndex(p => p.m === m); if (i >= 0) e.pad[it.type] = i; } }
+    else if (e.kind === 'store') { e.inv.push(it); e.kick = 1; }
+    else e.queue.push(it);
+  }
+  /* could an item moving in direction m enter entity n at cell (x,z)? (topology only) */
+  opens(n, m, x, z) {
+    if (!n) return false;
+    if (n.kind === 'track') {
+      if (n.type === 'belt') return m !== opp(n.dir);
+      if (n.type === 'junction') return true;
+      return m === n.dir;
+    }
+    if (n.kind === 'arm' || n.kind === 'gen' || n.kind === 'source') return false;
+    return n.ports.in.some(p => p.x === x && p.z === z && p.m === m);
+  }
+  /* is there physical room this instant? */
+  room(n, m, it, x, z) {
+    if (!this.opens(n, m, x, z)) return false;
+    if (n.kind !== 'track') return this.wants(n, it);
+    if (n.type === 'junction') { const L = n.lanes[m & 1]; if (L.length && L[0].m !== m) return false; const q = L[L.length - 1]; return !q || q.p >= this.gap(q, it); }
+    const q = n.items[n.items.length - 1];
+    return !q || q.p >= this.gap(q, it);
+  }
+  /* room + zipper-merge fairness between competing feeders */
+  canTake(n, m, it, x, z) {
+    if (!this.opens(n, m, x, z)) return false;
+    if (n.type === 'belt') {
+      n.wait[m] = this.t;
+      if (n.last === m) for (let d = 0; d < 4; d++) if (d !== m && this.t - n.wait[d] < .06) { if (this.room(n, m, it, x, z)) return false; }
+    }
+    return this.room(n, m, it, x, z);
+  }
+  enter(n, m, it, over) {
+    if (n.kind !== 'track') { this.give(n, it, m); return; }
+    it.p = Math.max(0, over); it.m = m; it.o = undefined;
+    if (n.type === 'junction') n.lanes[m & 1].push(it);
+    else { n.items.push(it); n.last = m; n.wait[m] = -9; }
+  }
+
+  /* ── tracks ── */
+  tail(n, m) { if (!isTrack(n)) return null; if (n.type === 'junction') { const L = n.lanes[m & 1]; return L[L.length - 1]; } return n.items[n.items.length - 1]; }
+  frontLimit(e, it, o, v) {
+    const nx = e.x + DX[o], nz = e.z + DZ[o], n = this.at(nx, nz), half = ITEMS[it.type].len / 2;
+    if (!n || !this.opens(n, o, nx, nz)) return 1 - half - .03;
+    if (isTrack(n)) {
+      if (it.p + v >= 1 && this.canTake(n, o, it, nx, nz)) return 9;
+      const q = this.tail(n, o); return q && !(n.type === 'junction' && q.m !== o) ? Math.min(1, 1 + q.p - this.gap(q, it)) : 1;
+    }
+    return this.wants(n, it) ? 9 : 1 - half - .02;
+  }
+  exitDir(e, it) {              // splitters and sorters: pick an exit once the item is centred
+    const F = e.dir, L = leftOf(F), R = rightOf(F);
+    const ok = o => { const x = e.x + DX[o], z = e.z + DZ[o]; return this.room(this.at(x, z), o, it, x, z); };
+    if (e.type === 'splitter') {
+      const ex = [F, R, L];
+      for (let k = 1; k <= 3; k++) { const i = (e.rr + k) % 3; if (ok(ex[i])) { e.rr = i; return ex[i]; } }
+      return -1;
+    }
+    const r = e.rules, dirs = { L, F, R }, defect = it.scan === 2;
+    let c = Object.keys(dirs).filter(k => defect && r[k] === 'defect');
+    if (!c.length) c = Object.keys(dirs).filter(k => r[k] === it.type);
+    if (!c.length) c = Object.keys(dirs).filter(k => r[k] === 'rest');
+    const n = c.length;
+    for (let k = 1; k <= n; k++) { const q = c[(e.rr + k) % n]; if (ok(dirs[q])) { e.rr = (e.rr + k) % n; return dirs[q]; } }
+    for (const k in dirs) if (r[k] === 'overflow' && ok(dirs[k])) return dirs[k];
+    return -1;
+  }
+  stepLane(e, items, v, other) {
+    let moved = false;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i]; let lim = 9;
+      if (i > 0) lim = items[i - 1].p - this.gap(items[i - 1], it);
+      let o = e.type === 'belt' || e.type === 'scanner' ? e.dir : e.type === 'junction' ? it.m : it.o;
+      if (o === undefined) {
+        if (it.p + v >= .5) { const d = i === 0 ? this.exitDir(e, it) : -1; if (d < 0) { lim = Math.min(lim, .5); } else { it.o = o = d; e.count++; e.flash = 1; e.lastOut = d; e.lastItem = it.type; } }
+        else lim = Math.min(lim, 9);
+      }
+      if (e.type === 'junction' && it.p <= .22 && it.p + v > .22 && (i > 0 || other.some(q => q.p > .22 && q.p < .92) || !this.room(this.at(e.x + DX[o], e.z + DZ[o]), o, it, e.x + DX[o], e.z + DZ[o]))) lim = Math.min(lim, .22);
+      if (i === 0 && o !== undefined) lim = Math.min(lim, this.frontLimit(e, it, o, v));
+      const np = Math.min(it.p + v, Math.max(it.p, lim));
+      if (np > it.p + v * .2) moved = true;
+      if (e.type === 'scanner' && it.p < .5 && np >= .5) {
+        it.scan = it.bad ? 2 : 1; e.count++; e.flash = 1; e.lastBad = it.bad; e.lastItem = it.type; if (it.bad) e.bad++;
+        this.emit('scan', e, it);
+      }
+      it.p = np;
+    }
+    const f = items[0];
+    if (f && f.p >= 1) {
+      const o = e.type === 'belt' || e.type === 'scanner' ? e.dir : e.type === 'junction' ? f.m : f.o;
+      const nx = e.x + DX[o], nz = e.z + DZ[o], n = this.at(nx, nz);
+      if (n && this.room(n, o, f, nx, nz)) { items.shift(); this.enter(n, o, f, f.p - 1); if (e.type === 'belt' || e.type === 'junction') e.count++; }
+      else f.p = 1;
+    }
+    return moved || !items.length;
+  }
+  stepTrack(e, dt) {
+    if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * 2.2);
+    const v = e.on ? BELT_V * e.speed * this.beltMul * this.sat * dt : 0;
+    if (!v) { e.jam = e.items.length ? 1 : 0; e.status = 'off'; return; }
+    let mv;
+    if (e.type === 'junction') { const a = this.stepLane(e, e.lanes[0], v, e.lanes[1]), b = this.stepLane(e, e.lanes[1], v, e.lanes[0]); mv = a && b; }
+    else mv = this.stepLane(e, e.items, v, null);
+    if (mv) e.phase += v;
+    e.jam = lerp(e.jam || 0, mv ? 0 : 1, Math.min(1, dt * 2));
+    e.status = mv ? 'work' : 'blocked';
+  }
+
+  /* ── machines ── */
+  eject(e, it) {
+    const o = e.ports.out, x = o.x + DX[o.m], z = o.z + DZ[o.m], n = this.at(x, z);
+    if (!n || !this.canTake(n, o.m, it, x, z)) return false;
+    this.enter(n, o.m, it, 0); return true;
+  }
+  stepCraft(e, dt) {
+    const rate = e.on ? e.speed * this.sat : 0;
+    if (e.outq.length && this.eject(e, e.outq[0])) e.outq.shift();
+    if (e.job) {
+      const r = RECIPES[e.job.r]; e.prog += dt * rate / r.time; e.status = e.on ? 'work' : 'off';
+      if (e.prog >= 1) {
+        const it = this.newItem(r.out, e, e.job.items);
+        const dirty = e.job.items.some(q => q.bad);
+        const own = Math.random() < (e.D.defect || 0) * (1 + Math.max(0, e.speed - 1) * 7);
+        it.bad = dirty || own; if (own) { e.defects++; this.defects++; }
+        it.heat = r.hot ? 1 : 0;
+        e.outq.push(it); e.count++; this.made[r.out]++; this.cur.m[r.out] = (this.cur.m[r.out] || 0) + 1;
+        e.carry = e.prog - 1; e.job = null; e.prog = -1;
+        this.emit('made', e, it);
+      }
+    }
+    if (!e.job) {
+      if (!e.on) e.status = 'off';
+      else if (e.outq.length >= 2) e.status = 'blocked';
+      else {
+        const rs = e.recipe === 'auto' ? e.D.recipes : [e.recipe]; let go = null;
+        for (const k of rs) { const q = RECIPES[k].in; if (Object.keys(q).every(t => (e.inv[t] || []).length >= q[t])) { go = k; break; } }
+        if (go) {
+          const items = []; const q = RECIPES[go].in;
+          for (const t in q) for (let i = 0; i < q[t]; i++) { items.push(e.inv[t].shift()); this.used[t]++; this.cur.u[t] = (this.cur.u[t] || 0) + 1; }
+          e.job = { r: go, items }; e.prog = e.carry || 0; e.status = 'work'; e.hit = 0;
+        } else e.status = 'starved';
+      }
+      e.carry = 0;
+    }
+  }
+  stepSource(e, dt) {
+    const M = ITEMS[e.mat];
+    if (e.stock <= 12 && !e.order) e.order = 5;
+    if (e.order) { e.order = Math.max(0, e.order - dt); if (!e.order) { const n = 60 - e.stock; e.stock = 60; if (!this.free) this.pay(-n * M.cost); this.emit('refill', e); } }
+    if (!e.on) { e.status = 'off'; return; }
+    e.tm = Math.min(1, e.tm + dt * e.speed * this.sat / 1.6);
+    if (e.stock <= 0) { e.status = 'starved'; return; }
+    if (e.live >= e.limit) { e.status = 'hold'; return; }
+    if (e.tm < 1) { e.status = 'work'; return; }
+    const it = this.newItem(e.mat, e);
+    if (this.eject(e, it)) { e.tm = 0; e.stock--; e.live++; e.count++; this.made[e.mat]++; this.cur.m[e.mat] = (this.cur.m[e.mat] || 0) + 1; e.status = 'work'; }
+    else { this.nextItem--; e.status = 'blocked'; }
+  }
+  stepStore(e, dt) {
+    e.tm = Math.max(0, e.tm - dt * this.sat * e.speed); e.kick = Math.max(0, (e.kick || 0) - dt);
+    e.status = e.inv.length >= e.D.cap ? 'blocked' : e.inv.length ? 'work' : 'idle';
+    if (!e.on) { e.status = 'off'; return; }
+    if (!e.release) { if (e.inv.length < e.D.cap) e.status = 'hold'; return; }
+    if (e.inv.length > e.reserve && e.tm <= 0 && this.eject(e, e.inv[0])) { e.inv.shift(); e.tm = .5; e.count++; }
+  }
+  stepSink(e, dt) {
+    const rate = e.on ? e.speed * this.sat : 0;
+    if (!e.job && e.queue.length && e.on) { e.job = e.queue.shift(); e.prog = 0; }
+    if (e.job) {
+      e.status = e.on ? 'work' : 'off'; e.prog += dt * rate / 1.1;
+      if (e.prog >= 1) { const v = Math.max(1, Math.round(ITEMS[e.job.type].value * .2)); this.pay(v); e.value += v; e.count++; this.rejects++; if (e.job.id === this.trackId) { this.trackId = 0; this.emit('trackEnd', e, { it: e.job, how: 'shredded' }); } this.emit('shred', e, e.job); e.job = null; e.prog = -1; }
+    } else e.status = e.on ? 'idle' : 'off';
+  }
+  stepDock(e, dt) {
+    const rate = e.on ? e.speed * this.sat : 0;
+    if (e.lift >= 0) {
+      e.status = e.on ? 'work' : 'off'; const was = e.lift; e.lift += dt * rate / 5;
+      if (was < .5 && e.lift >= .5) {     // pallet reaches the loading level: this is the sale
+        let v = 0; for (const it of e.pallet) {
+          const q = ITEMS[it.type].value * (it.type === 'carton' ? 1 : .7) * (it.bad ? .35 : 1); v += q;
+          if (it.bad) this.badShipped++;
+          this.shipped++; e.count++; this.used[it.type]++; this.cur.u[it.type] = (this.cur.u[it.type] || 0) + 1; this.cur.s = (this.cur.s || 0) + 1;
+          if (it.type === 'carton' && !it.bad) this.order.got++;
+          if (it.id === this.trackId) { this.trackId = 0; this.emit('trackEnd', e, { it, how: 'shipped' }); }
+        }
+        v = Math.round(v); this.pay(v); this.shipVal += v; e.value += v; e.pallet = []; this.emit('ship', e, v);
+        const O = this.order; if (O.got >= O.need) { this.pay(O.reward); this.emit('order', e, O); this.order = { n: O.n + 1, need: 16 + O.n * 8, got: O.got - O.need, reward: 1200 + O.n * 700 }; }
+      }
+      if (e.lift >= 1) e.lift = -1;
+      return;
+    }
+    if (e.job) {
+      e.status = e.on ? 'work' : 'off'; e.prog += dt * rate / 2.2;
+      if (e.prog >= .62 && !e.dropped) { e.pallet.push(e.job); e.dropped = true; }
+      if (e.prog >= 1) { e.job = null; e.prog = -1; e.dropped = false; if (e.pallet.length >= 8) e.lift = 0; }
+    } else if (e.queue.length && e.on) { e.job = e.queue.shift(); e.prog = 0; e.dropped = false; e.status = 'work'; }
+    else e.status = e.on ? 'starved' : 'off';
+  }
+  stepArm(e, dt) {
+    const rate = e.on ? e.speed * this.sat : 0, R = e.reach;
+    const sx = e.x - DX[e.dir] * R, sz = e.z - DZ[e.dir] * R, tx = e.x + DX[e.dir] * R, tz = e.z + DZ[e.dir] * R;
+    const S = this.at(sx, sz), T = this.at(tx, tz);
+    e.status = 'work';
+    if (e.ph === 0) {                       // waiting over the source
+      e.yaw = 1; e.status = !e.on ? 'off' : !S || !T ? 'idle' : 'starved';
+      if (!rate || !S || !T) return;
+      const good = it => (e.filter === 'any' || (e.filter === 'defect' ? it.scan === 2 : it.type === e.filter)) && this.armOK(T, it, e, tx, tz);
+      if (isTrack(S) && S.type !== 'junction') {
+        const i = S.items.findIndex(it => it.p > .25 && it.p < .8);
+        if (i >= 0) { const it = S.items[i]; if (good(it)) { e.from = trackPos(S, it, [0, 0, 0]); S.items.splice(i, 1); this.armGrab(e, it); } else if (!this.armOK(T, it, e, tx, tz)) e.status = 'blocked'; }
+      } else if (S.kind === 'craft' && S.outq.length && good(S.outq[0])) { e.from = [sx + .5, sz + .5, 0]; this.armGrab(e, S.outq.shift()); }
+      else if (S.kind === 'store') { const i = S.inv.findIndex(good); if (i >= 0) { e.from = [sx + .5, sz + .5, 0]; this.armGrab(e, S.inv.splice(i, 1)[0]); } }
+      return;
+    }
+    if (!rate) { e.status = 'off'; return; }
+    e.tm += dt * rate;
+    if (e.ph === 1 && e.tm > .28) { e.ph = 2; e.tm = 0; }          // gripped
+    else if (e.ph === 2) { e.yaw = 1 - smooth(e.tm / .7); if (e.tm > .7) { e.ph = 3; e.tm = 0; } }
+    else if (e.ph === 3) {
+      e.yaw = 0; e.tm = Math.min(e.tm, .24);
+      if (e.tm > .2) {
+        if (T && this.armOK(T, e.held, e, tx, tz)) {
+          const it = e.held; e.held = null; e.ph = 4; e.tm = 0; e.count++;
+          if (isTrack(T)) { it.p = .5; it.m = T.dir; it.o = undefined; let i = T.items.findIndex(q => q.p < .5); if (i < 0) i = T.items.length; T.items.splice(i, 0, it); }
+          else this.give(T, it);
+        } else e.status = 'blocked';
+      }
+    }
+    else if (e.ph === 4) { e.yaw = smooth((e.tm - .12) / .6); if (e.tm > .72) { e.ph = 0; e.tm = 0; } }
+  }
+  armGrab(e, it) { e.held = it; it.o = undefined; e.ph = 1; e.tm = 0; }
+  armOK(T, it) {
+    if (!T) return false;
+    if (T.type === 'belt' || T.type === 'scanner') return T.items.every(q => Math.abs(q.p - .5) >= this.gap(q, it));
+    if (T.kind === 'track' || T.kind === 'arm') return false;
+    return this.wants(T, it);
+  }
+
+  /* ── one tick ── */
+  step(dt) {
+    this.t += dt;
+    let dem = 0, cap = GRID_KW, gens = 0;
+    for (const e of this.ents) {
+      const D = e.D;
+      if (e.kind === 'gen') { if (e.on) { cap += D.supply * e.speed; gens += D.supply * e.speed; } continue; }
+      if (!e.on) { e.kwNow = 0; continue; }
+      const active = e.status === 'work' && e.kind !== 'store';
+      const kw = active ? D.kw * Math.pow(e.speed * (isTrack(e) ? this.beltMul : 1), 1.6) : (D.idle !== undefined ? D.idle : D.kw * .5);
+      e.kwNow = lerp(e.kwNow || 0, kw, Math.min(1, dt * 4)); dem += e.kwNow;
+    }
+    this.demand = dem; this.supply = cap;
+    this.sat = lerp(this.sat, dem > cap ? cap / dem : 1, Math.min(1, dt * 5)); if (this.sat > .9995) this.sat = 1;
+    const fromGen = Math.min(gens, Math.max(0, dem - GRID_KW) + gens * .12);
+    this.genLoad = gens ? fromGen / gens : 0;
+    if (!this.free) this.pay(-(Math.min(dem, GRID_KW) + fromGen * 1.7) * ENERGY_PRICE * dt);
+
+    this.liveT -= dt;
+    if (this.liveT <= 0) {                 // each dispenser's own material still on the floor
+      this.liveT = .25;
+      for (const e of this.ents) if (e.kind === 'source') e.live = 0;
+      const mark = it => { if (ITEMS[it.type].raw) { const s = this.byId.get(it.src); if (s) s.live++; } };
+      for (const e of this.ents) { if (e.kind === 'track') { e.items.forEach(mark); if (e.lanes) e.lanes.forEach(L => L.forEach(mark)); } else if (e.held) mark(e.held); }
+    }
+    const k = 1 - Math.exp(-dt / 18);
+    for (const e of this.ents) {
+      switch (e.kind) {
+        case 'track': this.stepTrack(e, dt); coolAll(e, dt); continue;
+        case 'craft': this.stepCraft(e, dt); break;
+        case 'source': this.stepSource(e, dt); break;
+        case 'store': this.stepStore(e, dt); break;
+        case 'dock': this.stepDock(e, dt); break;
+        case 'sink': this.stepSink(e, dt); break;
+        case 'arm': this.stepArm(e, dt); break;
+        case 'gen': e.load = e.on ? this.genLoad : 0; e.status = e.on ? 'work' : 'off'; e.spin += dt * (e.on ? 6 + 10 * e.load : 0) * e.speed; break;
+      }
+      const u = e.util, s = e.status;
+      u.w += ((s === 'work' ? 1 : 0) - u.w) * k; u.s += ((s === 'starved' ? 1 : 0) - u.s) * k; u.b += ((s === 'blocked' ? 1 : 0) - u.b) * k;
+      if (e.kind === 'craft') e.full += ((this.backedUp(e) ? 1 : 0) - e.full) * k;
+    }
+    this.secT += dt;
+    if (this.secT >= 1) {
+      this.secT -= 1; this.bucketM.push(this.cur); if (this.bucketM.length > 60) this.bucketM.shift(); this.cur = { m: {}, u: {} };
+      this.histT++; if (this.histT >= 3) { this.histT = 0; this.hist.push({ t: this.t, ship: this.rate('drive'), kw: this.demand, cap: this.supply }); if (this.hist.length > 160) this.hist.shift(); }
+    }
+  }
+  /* every input this machine needs is queued to its limit */
+  backedUp(e) { const r = e.recipe === 'auto' ? null : RECIPES[e.recipe]; if (!r) { let n = 0; for (const k in e.inv) n += e.inv[k].length; return n >= 3; } return Object.keys(r.in).every(t => (e.inv[t] || []).length >= r.in[t] * 2); }
+  rate(type, what = 'm') { let n = 0; for (const b of this.bucketM) n += b[what][type] || 0; return n * 60 / Math.max(10, this.bucketM.length); }
+  flow(key) { let n = 0; for (const b of this.bucketM) n += b[key] || 0; return n * 60 / Math.max(10, this.bucketM.length); }
+  run(sec, dt = 1 / 60) { for (let i = 0, n = Math.round(sec / dt); i < n; i++) this.step(dt); }
+  floorCount() {
+    const c = {}; ITEM_KEYS.forEach(k => c[k] = 0);
+    for (const e of this.ents) {
+      if (e.items) e.items.forEach(i => c[i.type]++); if (e.lanes) e.lanes.forEach(L => L.forEach(i => c[i.type]++));
+      if (e.kind === 'craft') { for (const k in e.inv) c[k] += e.inv[k].length; e.outq.forEach(i => c[i.type]++); }
+      if (e.kind === 'store') e.inv.forEach(i => c[i.type]++);
+      if (e.held) c[e.held.type]++;
+    }
+    return c;
+  }
+  /* ranked, plain-language line diagnosis */
+  diagnose() {
+    const out = [];
+    if (this.sat < .985) out.push({ sev: 3, e: null, title: 'Power shortfall', text: `Everything is running at ${Math.round(this.sat * 100)}%. Add a generator or slow a machine.` });
+    /* the constraint is the step that never waits on its output; parallel machines count as one step */
+    const grp = {}; let top = null;
+    for (const e of this.ents) if (e.kind === 'craft') { const g = grp[e.type + e.recipe] = grp[e.type + e.recipe] || { w: 0, b: 0, f: 0, n: 0, e }; g.w += e.util.w; g.b += e.util.b; g.f += e.full; g.n++; if (e.util.w > g.e.util.w) g.e = e; }
+    for (const k in grp) { const g = grp[k]; g.score = (g.w - 2.5 * g.b) / g.n + .6 * g.f / g.n; if (g.w / g.n > .8 && g.f / g.n > .5 && (!top || g.score > top.score)) top = g; }
+    for (const e of this.ents) {
+      const n = label(e), u = e.util;
+      if (e.kind === 'craft') {
+        if (top && top.e === e) out.push({ sev: 2.5, e, title: n + ' is the bottleneck', text: `Busy ${Math.round(u.w * 100)}% of the time with its inputs queued.` });
+        else if (u.b > .5) out.push({ sev: 1.2 + u.b * .5, e, title: n + ' is blocked', text: 'Output has nowhere to go. Check what it feeds.' });
+        else if (u.s > .6) { const r = e.recipe === 'auto' ? null : RECIPES[e.recipe]; const miss = r ? Object.keys(r.in).filter(t => (e.inv[t] || []).length < r.in[t]).map(t => ITEMS[t].name.toLowerCase()) : ['ore']; out.push({ sev: .6 + u.s * .5, e, title: n + ' is waiting', text: miss.length ? 'Short of ' + miss.join(' and ') + '.' : 'Input arrives slower than it works.' }); }
+      } else if (e.kind === 'store' && e.inv.length >= e.D.cap) out.push({ sev: 1.4, e, title: n + ' is full', text: 'Dispatch cannot keep up with production.' });
+    }
+    return out.sort((a, b) => b.sev - a.sev);
+  }
+  locate(id) {
+    if (!id) return null;
+    for (const e of this.ents) {
+      if (e.kind === 'track') { for (const L of [e.items, ...(e.lanes || [])]) for (const it of L) if (it.id === id) { const p = trackPos(e, it, [0, 0, 0]); return { it, e, x: p[0], z: p[1], loose: true }; } }
+      else {
+        if (e.held && e.held.id === id) return { it: e.held, e, x: e.cx, z: e.cz };
+        const L = []; if (e.inv) Array.isArray(e.inv) ? L.push(...e.inv) : Object.values(e.inv).forEach(a => L.push(...a));
+        if (e.outq) L.push(...e.outq); if (e.queue) L.push(...e.queue); if (e.pallet) L.push(...e.pallet); if (e.job) e.job.items ? L.push(...e.job.items) : L.push(e.job);
+        const it = L.find(q => q && q.id === id); if (it) return { it, e, x: e.cx, z: e.cz };
+      }
+    }
+    return null;
+  }
+}
+function coolAll(e, dt) { for (const it of e.items) if (it.heat > 0) it.heat = Math.max(0, it.heat - dt * .085); }
+/* numbered name, e.g. “Coil winder 2” */
+let labelTopo = -1, labelMap = new Map(), labelWorld = null;
+function label(e) {
+  if (labelTopo !== world.topo || labelWorld !== world) {
+    labelTopo = world.topo; labelWorld = world; labelMap = new Map(); const n = {}, tot = {};
+    for (const q of world.ents) tot[q.type] = (tot[q.type] || 0) + 1;
+    for (const q of world.ents) { n[q.type] = (n[q.type] || 0) + 1; labelMap.set(q, DEF[q.type].name + (tot[q.type] > 1 && q.type !== 'belt' ? ' ' + n[q.type] : '')); }
+  }
+  return labelMap.get(e) || DEF[e.type].name;
+}
+/* world [x, z, yaw] of an item riding a track */
+function trackPos(e, it, out) {
+  const m = it.m, o = e.type === 'belt' || e.type === 'scanner' ? e.dir : e.type === 'junction' ? m : it.o === undefined ? m : it.o, p = it.p;
+  let x, z, tx, tz;
+  if (m === o) { x = DX[m] * (p - .5); z = DZ[m] * (p - .5); tx = DX[m]; tz = DZ[m]; }
+  else if (e.type === 'belt') {
+    const a = p * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+    x = .5 * (DX[o] - DX[m] - DX[o] * c + DX[m] * s); z = .5 * (DZ[o] - DZ[m] - DZ[o] * c + DZ[m] * s);
+    tx = DX[o] * s + DX[m] * c; tz = DZ[o] * s + DZ[m] * c;
+  } else { const k = p - .5, d = p < .5 ? m : o; x = DX[d] * k; z = DZ[d] * k; tx = DX[m]; tz = DZ[m]; }
+  out[0] = e.cx + x; out[1] = e.cz + z; out[2] = -Math.atan2(tz, tx);
+  return out;
+}
+
+/* ── starter plant ── */
+function buildPlant(w) {
+  const P = (type, x, z, dir = 0, cfg) => { const e = w.place(type, x, z, dir, cfg); if (!e) console.warn('plant: could not place', type, x, z); return e; };
+  /* polyline of belts; every cell points at the next, the last keeps `end` or its own heading */
+  const run = (pts, end) => {
+    let d = 0;
+    for (let s = 0; s < pts.length - 1; s++) {
+      let [x, z] = pts[s]; const [X, Z] = pts[s + 1];
+      d = X > x ? 0 : X < x ? 2 : Z > z ? 1 : 3;
+      while (x !== X || z !== Z) { P('belt', x, z, d); x += DX[d]; z += DZ[d]; }
+    }
+    const L = pts[pts.length - 1]; P('belt', L[0], L[1], end === undefined ? d : end);
+  };
+  // ore yard → shared trunk → sorted by type
+  P('source', 1, 2, 0, { mat: 'iron', limit: 8 }); P('source', 1, 8, 0, { mat: 'copper', limit: 8 });
+  run([[4, 3], [7, 3], [7, 5]]); run([[4, 9], [7, 9], [7, 7]]); run([[7, 6], [10, 6]]);
+  P('sorter', 11, 6, 0, { rules: { L: 'iron', F: 'none', R: 'copper' } });
+  run([[11, 5], [11, 3], [12, 3]]); run([[11, 7], [11, 9], [12, 9]]);
+  P('furnace', 13, 2); P('furnace', 13, 8);
+  // housings
+  run([[17, 3], [19, 3]]); P('press', 20, 2); run([[23, 3], [24, 3]]); P('scanner', 25, 3); P('belt', 26, 3);
+  P('sorter', 27, 3, 0, { rules: { L: 'none', F: 'rest', R: 'defect' } }); P('belt', 27, 4, 1);
+  run([[28, 3], [33, 3]], 1);
+  // coils, two winders in parallel
+  P('belt', 17, 9); P('splitter', 18, 9); P('belt', 19, 9); P('winder', 20, 8);
+  run([[18, 10], [18, 13], [19, 13]]); P('winder', 20, 12);
+  P('belt', 23, 9); run([[23, 13], [24, 13], [24, 10]]); P('belt', 24, 9);
+  P('scanner', 25, 9); P('belt', 26, 9);
+  P('sorter', 27, 9, 0, { rules: { L: 'defect', F: 'rest', R: 'none' } }); P('belt', 27, 8, 3);
+  P('recycler', 26, 5);
+  run([[28, 9], [33, 9]], 3);
+  // motor assembly
+  P('assembler', 31, 4, 0, { recipe: 'motor' }); run([[36, 6], [38, 6], [38, 16]]);
+  // shells
+  P('source', 43, 28, 3, { mat: 'polymer', limit: 6 }); P('belt', 44, 27, 3); P('moulder', 43, 23, 3); run([[44, 22], [44, 19], [41, 19]]);
+  // final assembly, inspection
+  P('assembler', 36, 17, 2, { recipe: 'drive' }); run([[35, 19], [34, 19]], 2); P('scanner', 33, 19, 2);
+  P('sorter', 32, 19, 2, { rules: { L: 'defect', F: 'rest', R: 'none' } }); P('belt', 32, 20, 1); P('recycler', 31, 21);
+  // drives pass two robot-fed packagers
+  run([[31, 19], [22, 19]]);
+  P('packager', 22, 15, 2); P('packager', 22, 21, 2);
+  P('arm', 24, 18, 3); P('arm', 23, 20, 1);
+  run([[21, 16], [18, 16], [18, 18]]); run([[21, 22], [18, 22], [18, 20]]); run([[18, 19], [17, 19]]);
+  P('storage', 13, 18, 2, { reserve: 14 }); run([[12, 19], [10, 19]]); P('dock', 5, 18, 2);
+  P('generator', 2, 25, 0);
+}
+/* ════════════════════════════════════════════════════════════════════
+   GEOMETRY — every shape is generated here. Each part is one merged mesh
+   carrying colour + (metalness, roughness, emission, pattern) per vertex,
+   so a whole machine body costs a single instanced draw call.
+   ════════════════════════════════════════════════════════════════════ */
+const M = {   // colour, metalness, roughness, emission, pattern
+  ivory: ['#d9cfb6', .1, .42], ivory2: ['#c4b99d', .1, .5], green: ['#2b5448', .2, .42], green2: ['#1f3d35', .2, .5],
+  dark: ['#363c3e', .35, .55], black: ['#0b0c0d', 0, .9], rubber: ['#1b1c1d', 0, .85], grey: ['#6d7476', .5, .5],
+  steel: ['#b4babb', .95, .3], bright: ['#d8dcdc', 1, .18], iron: ['#5b5f61', .8, .5],
+  orange: ['#e2571c', .1, .36], yellow: ['#eeb11c', .05, .45], red: ['#b32d1e', .1, .4], blue: ['#2f6690', .1, .4],
+  copper: ['#cf7440', 1, .3], brass: ['#c79a4b', 1, .3], card: ['#b98d57', 0, .85], card2: ['#a67b48', 0, .88], tape: ['#d9c08e', 0, .35], white: ['#efece2', 0, .5],
+  hazard: ['#eeb11c', .05, .5, 0, 1], grille: ['#5a6163', .5, .5, 0, 2], ribbed: ['#cfc7b2', .25, .5, 0, 3], screen: ['#8fd6b4', 0, .3, 1.2, 5], balls: ['#8d9496', .8, .35, 0, 4],
+  hot: ['#ff6a18', 0, .8, 3.6], brick: ['#7a4a36', 0, .9], hotmetal: ['#a8adae', .85, .42, 1], hotcopper: ['#c06a3a', .9, .4, 1],
+  lamp: ['#ffffff', 0, .3, 1], glass: ['#9fb8b4', .2, .1], ore: ['#7d4c38', .3, .85], ore2: ['#94604a', .35, .8], cu1: ['#3f8272', .3, .8], cu2: ['#b06c40', .7, .5], poly: ['#4a8fc4', 0, .28], poly2: ['#79b3dc', 0, .28],
+};
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3();
+const TP = Array.from({ length: 512 }, () => new THREE.Matrix4()); let tpi = 0;
+/* pooled transform */
+function T(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+  const m = TP[tpi = (tpi + 1) & 511]; _e.set(rx, ry, rz, 'YXZ'); return m.compose(_v.set(x, y, z), _q.setFromEuler(_e), _s.set(sx, sy, sz));
+}
+const X_ = (a, b) => TP[tpi = (tpi + 1) & 511].multiplyMatrices(a, b);
+
+class Geo {
+  constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.i = []; }
+  raw(mat, P, N, I, m) {
+    const q = Array.isArray(mat) ? mat : M[mat], col = new THREE.Color(q[0]), o = this.p.length / 3;
+    const nm = new THREE.Matrix3().getNormalMatrix(m), v = new THREE.Vector3();
+    for (let k = 0; k < P.length; k += 3) {
+      v.set(P[k], P[k + 1], P[k + 2]).applyMatrix4(m); this.p.push(v.x, v.y, v.z);
+      v.set(N[k], N[k + 1], N[k + 2]).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z);
+      this.c.push(col.r, col.g, col.b); this.a.push(q[1], q[2], q[3] || 0, q[4] || 0);
+    }
+    for (const k of I) this.i.push(k + o); return this;
+  }
+  /* bevelled box; y is the underside. The 24 face vertices are shared by the bevels, so edges shade round. */
+  box(mat, w, h, d, x = 0, y = 0, z = 0, o = {}) {
+    const H = [w / 2, h / 2, d / 2], b = Math.min(o.b ?? .025, H[0] * .45, H[1] * .45, H[2] * .45), P = [], N = [], I = [];
+    const id = (cx, cy, cz, a) => (((cx > 0) * 4 + (cy > 0) * 2 + (cz > 0) * 1) * 3 + a);
+    for (const cx of [-1, 1]) for (const cy of [-1, 1]) for (const cz of [-1, 1]) for (let a = 0; a < 3; a++) {
+      const s = [cx, cy, cz]; for (let k = 0; k < 3; k++) { P.push(s[k] * (k === a ? H[k] : H[k] - b)); }
+      for (let k = 0; k < 3; k++) N.push(k === a ? s[k] : 0);
+    }
+    const tri = (a, b2, c) => {
+      const A = [0, 1, 2].map(k => P[a * 3 + k]), B = [0, 1, 2].map(k => P[b2 * 3 + k]), D = [0, 1, 2].map(k => P[c * 3 + k]);
+      const u = B.map((q, k) => q - A[k]), v = D.map((q, k) => q - A[k]);
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      n[0] * (A[0] + B[0] + D[0]) + n[1] * (A[1] + B[1] + D[1]) + n[2] * (A[2] + B[2] + D[2]) >= 0 ? I.push(a, b2, c) : I.push(a, c, b2);
+    };
+    const quad = (a, b2, c, d2) => { tri(a, b2, c); tri(a, c, d2); };
+    const at = (s, a) => id(s[0], s[1], s[2], a);
+    for (let a = 0; a < 3; a++) {
+      const u = (a + 1) % 3, v = (a + 2) % 3;
+      for (const s of [-1, 1]) { const k = (i, j) => { const q = [0, 0, 0]; q[a] = s; q[u] = i; q[v] = j; return at(q, a); }; quad(k(-1, -1), k(1, -1), k(1, 1), k(-1, 1)); }
+      for (const i of [-1, 1]) for (const j of [-1, 1]) { const k = (t, f) => { const q = [0, 0, 0]; q[a] = t; q[u] = i; q[v] = j; return at(q, f); }; quad(k(-1, u), k(1, u), k(1, v), k(-1, v)); }
+    }
+    for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) tri(id(i, j, k, 0), id(i, j, k, 1), id(i, j, k, 2));
+    return this.raw(mat, P, N, I, T(x, y + h / 2, z, o.ry || 0, o.rx || 0, o.rz || 0));
+  }
+  /* chamfered cylinder / cone. Upright: y is the underside. axis x|z: y is the centre line. */
+  cyl(mat, r, h, x = 0, y = 0, z = 0, o = {}) {
+    const r2 = o.r2 ?? r, S = o.seg || 20, b = Math.min(o.b ?? .02, h * .3, Math.max(r, r2) * .4), P = [], N = [], I = [];
+    const sl = (r - r2) / h, nl = Math.hypot(1, sl), off = o.off || 0;
+    const ring = (rad, yy, nr, ny) => { const k = P.length / 3; for (let i = 0; i <= S; i++) { const a = i / S * Math.PI * 2 + off, c = Math.cos(a), s = Math.sin(a); P.push(c * rad, yy, s * rad); N.push(c * nr, ny, s * nr); } return k; };
+    const link = (a, c) => { for (let i = 0; i < S; i++) I.push(a + i, c + i, a + i + 1, a + i + 1, c + i, c + i + 1); };
+    const fan = (k, yy, ny) => { const c = P.length / 3; P.push(0, yy, 0); N.push(0, ny, 0); for (let i = 0; i < S; i++) ny > 0 ? I.push(c, k + i + 1, k + i) : I.push(c, k + i, k + i + 1); };
+    const a = ring(Math.max(0, r - b), -h / 2, 0, -1), c = ring(r, -h / 2 + b, 1 / nl, sl / nl), d = ring(r2, h / 2 - b, 1 / nl, sl / nl), e = ring(Math.max(0, r2 - b), h / 2, 0, 1);
+    link(a, c); link(c, d); link(d, e); if (!o.open) { fan(a, -h / 2, -1); fan(e, h / 2, 1); }
+    const m0 = () => o.axis === 'x' ? T(x, y, z, 0, 0, -Math.PI / 2) : o.axis === 'z' ? T(x, y, z, 0, Math.PI / 2, 0) : T(x, y + h / 2, z, o.ry || 0, o.rx || 0, o.rz || 0);
+    if (S <= 6) { const g = new THREE.CylinderGeometry(r2, r, h, S, 1).rotateY(off).toNonIndexed(); g.computeVertexNormals(); return this.geo(mat, g, m0()); }
+    const m = o.axis === 'x' ? T(x, y, z, 0, 0, -Math.PI / 2) : o.axis === 'z' ? T(x, y, z, 0, Math.PI / 2, 0) : T(x, y + h / 2, z, o.ry || 0, o.rx || 0, o.rz || 0);
+    return this.raw(mat, P, N, I, m);
+  }
+  geo(mat, g, m = T()) { if (!g.index) { g.setIndex([...Array(g.attributes.position.count).keys()]); } return this.raw(mat, g.attributes.position.array, g.attributes.normal.array, g.index.array, m); }
+  tube(mat, pts, r = .04, seg = 0) {
+    const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .12);
+    return this.geo(mat, new THREE.TubeGeometry(c, seg || pts.length * 7, r, 8));
+  }
+  torus(mat, R, r, x, y, z, o = {}) { return this.geo(mat, new THREE.TorusGeometry(R, r, o.rs || 8, o.ts || 24, o.arc || Math.PI * 2), T(x, y, z, o.ry || 0, o.rx || 0, o.rz || 0)); }
+  /* box-section swept round a quarter circle about (cx,cz) from angle a0 */
+  arc(mat, cx, cz, r0, r1, y0, y1, a0, a1, n = 10) {
+    const P = [], N = [], I = []; const f = (A, B, C, D, na, nb) => { const k = P.length / 3; P.push(...A, ...B, ...C, ...D); N.push(...na, ...nb, ...nb, ...na); I.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+    for (let i = 0; i < n; i++) {
+      const a = lerp(a0, a1, i / n), b = lerp(a0, a1, (i + 1) / n), q = (r, t, y) => [cx + Math.cos(t) * r, y, cz + Math.sin(t) * r], nr = (t, s) => [Math.cos(t) * s, 0, Math.sin(t) * s];
+      const up = [0, 1, 0]; f(q(r0, a, y1), q(r0, b, y1), q(r1, b, y1), q(r1, a, y1), up, up);
+      f(q(r1, a, y0), q(r1, a, y1), q(r1, b, y1), q(r1, b, y0), nr(a, 1), nr(b, 1)); P.length; // outer
+      f(q(r0, a, y0), q(r0, b, y0), q(r0, b, y1), q(r0, a, y1), nr(a, -1), nr(b, -1));
+    }
+    return this.raw(mat, P, N, I.concat(I.slice().reverse()), T());
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aMat', new THREE.Float32BufferAttribute(this.a, 4)); g.setIndex(this.i);
+    return g;
+  }
+}
+
+/* ── part library ── */
+const PART = {};
+const part = (name, fn) => { const g = new Geo(); fn(g); PART[name] = g.build(); };
+const PI = Math.PI;
+
+function legs(b, xs, zs, h = .36) { for (const x of xs) for (const z of zs) { b.box('dark', .07, h, .07, x, 0, z, { b: .01 }); b.box('grey', .15, .03, .13, x, 0, z, { b: .01 }); } }
+/* fixed conveyor stub inside a machine, along X */
+function stub(b, x0, x1, z = 0) {
+  const w = x1 - x0, c = (x0 + x1) / 2; b.box('rubber', w, .06, .78, c, .44, z, { b: .01 });
+  for (const s of [-1, 1]) b.box('steel', w, .16, .06, c, .4, z + s * .45, { b: .012 });
+  const n = Math.max(2, Math.round(w / .22)); for (let i = 0; i < n; i++) b.box('dark', .025, .008, .74, x0 + (i + .5) * w / n, .5, z, { b: .002 });
+}
+function stubZ(b, z0, z1, x = 0) {
+  const w = z1 - z0, c = (z0 + z1) / 2; b.box('rubber', .78, .06, w, x, .44, c, { b: .01 });
+  for (const s of [-1, 1]) b.box('steel', .06, .16, w, x + s * .45, .4, c, { b: .012 });
+}
+function pedestal(b, x, z, ry = 0) {
+  b.box('dark', .1, .95, .1, x, 0, z); b.box('ivory', .46, .34, .12, x, .92, z, { ry, rx: -.35 });
+  b.box('screen', .36, .24, .02, x + Math.sin(ry) * .06, .98, z + Math.cos(ry) * .06, { ry, rx: -.35, b: .004 });
+}
+function andonPole(b, x, y, z) { b.cyl('grey', .022, .3, x, y, z, { seg: 8 }); b.cyl('dark', .06, .04, x, y + .3, z, { seg: 12 }); b.cyl('dark', .055, .03, x, y + .73, z, { seg: 12 }); }
+
+/* tracks */
+part('beltBase', b => {
+  for (const s of [-1, 1]) { b.box('green', 1, .13, .06, 0, .33, s * .46, { b: .012 }); }
+  legs(b, [-.28], [-.4, .4]); b.box('dark', .05, .05, .8, -.28, .16, 0, { b: .01 });
+  for (const x of [-.36, 0, .36]) b.cyl('steel', .055, .84, x, .4, 0, { axis: 'z', seg: 10, b: .005 });
+  b.box('dark', 1, .02, .74, 0, .45, 0, { b: .004 });
+});
+part('railL', b => { b.box('steel', 1, .035, .035, 0, .6, -.47, { b: .008 }); b.box('grey', .05, .16, .03, -.3, .45, -.475, { b: .006 }); b.box('grey', .05, .16, .03, .3, .45, -.475, { b: .006 }); });
+part('railR', b => { b.box('steel', 1, .035, .035, 0, .6, .47, { b: .008 }); b.box('grey', .05, .16, .03, -.3, .45, .475, { b: .006 }); b.box('grey', .05, .16, .03, .3, .45, .475, { b: .006 }); });
+part('beltEnd', b => { b.cyl('steel', .07, .88, .46, .43, 0, { axis: 'z', seg: 14 }); b.box('hazard', .03, .12, .9, .52, .52, 0, { b: .008 }); });
+for (const [n, s] of [['L', -1], ['R', 1]]) part('curve' + n, b => {     // turning in from the left (z = -.5) or the right
+  const a0 = s < 0 ? PI / 2 : PI, a1 = s < 0 ? PI : PI * 1.5, cx = .5, cz = s * .5;
+  b.arc('green', cx, cz, .93, .99, .33, .46, a0, a1); b.arc('green', cx, cz, .02, .08, .33, .46, a0, a1, 5);
+  b.arc('steel', cx, cz, .95, .985, .6, .635, a0, a1); b.arc('dark', cx, cz, .1, .9, .4, .47, a0, a1);
+  const am = (a0 + a1) / 2; for (const t of [a0 + .35, am, a1 - .35]) { const x = cx + Math.cos(t) * .96, z = cz + Math.sin(t) * .96; b.box('grey', .04, .16, .04, x, .45, z, { b: .006 }); }
+  for (const t of [a0 + .4, a1 - .4]) b.box('dark', .07, .36, .07, cx + Math.cos(t) * .92, 0, cz + Math.sin(t) * .92, { b: .01 });
+  b.box('dark', .07, .36, .07, cx - .1, 0, cz - s * .1, { b: .01 });
+});
+part('deckBase', b => { b.box('green', .98, .3, .98, 0, .12, 0, { b: .03 }); b.box('dark', .9, .12, .9, 0, 0, 0); });
+part('deckBalls', b => { b.box('balls', .94, .08, .94, 0, .42, 0, { b: .015 }); });
+part('deckRoll', b => { b.box('dark', .94, .05, .94, 0, .41, 0, { b: .01 }); for (let i = 0; i < 6; i++) b.cyl('steel', .06, .86, -.4 + i * .16, .44, 0, { axis: 'z', seg: 10, b: .006 }); });
+part('sortArch', b => {
+  for (const s of [-1, 1]) b.box('ivory', .16, .62, .1, -.3, .42, s * .44); b.box('ivory', .26, .16, 1, -.3, 1.02, 0, { b: .04 });
+  b.box('dark', .18, .05, .3, -.28, .99, 0); b.box('orange', .27, .04, .5, -.3, 1.17, 0, { b: .01 }); b.box('screen', .02, .1, .3, -.165, 1.05, 0, { b: .004 });
+});
+part('paddle', b => { b.cyl('dark', .06, .16, 0, .5, 0, { seg: 12 }); b.box('orange', .46, .1, .035, -.22, .54, 0, { b: .012 }); });
+part('splitTop', b => { b.cyl('dark', .3, .03, 0, .49, 0, { seg: 24 }); b.cyl('steel', .26, .02, 0, .515, 0, { seg: 24 }); b.box('orange', .4, .012, .06, 0, .533, 0, { b: .004 }); b.box('orange', .12, .012, .16, .17, .533, 0, { b: .004 }); });
+part('juncPosts', b => { for (const x of [-.45, .45]) for (const z of [-.45, .45]) { b.box('hazard', .09, .3, .09, x, .42, z, { b: .012 }); } });
+part('scanGate', b => {
+  for (const s of [-1, 1]) { b.box('dark', .3, .8, .1, 0, .38, s * .46); b.box('ivory', .34, .3, .13, 0, .1, s * .455); }
+  b.box('ivory', .4, .2, 1.06, 0, 1.12, 0, { b: .05 }); b.box('blue', .41, .05, 1.07, 0, 1.17, 0, { b: .02 }); b.cyl('black', .07, .06, 0, 1.08, 0, { seg: 14 }); b.box('screen', .02, .1, .34, .2, 1.18, 0, { b: .004 });
+});
+part('beam', b => b.box(['#ffffff', 0, .5, 1], .02, .56, .8, 0, .52, 0, { b: .001 }));
+part('exitArrow', b => { b.geo(['#ffffff', 0, .5, 1], new THREE.ConeGeometry(.055, .1, 3).rotateX(PI / 2).rotateY(PI / 2).scale(1, .3, 1), T(.4, .515, 0)); });
+
+/* robot, reach ≈ 1.95 at scale 1 */
+const A1 = .95, A2 = .9;
+part('armBase', b => { b.box('dark', .74, .06, .74, 0, 0, 0); b.cyl('dark', .3, .16, 0, .06, 0, { seg: 24 }); b.cyl('grey', .25, .08, 0, .2, 0, { seg: 24 }); for (const x of [-.3, .3]) for (const z of [-.3, .3]) b.cyl('steel', .03, .04, x, .06, z, { seg: 6 }); });
+part('armTurret', b => {
+  b.cyl('orange', .25, .2, 0, .28, 0, { seg: 24, b: .04 }); b.box('orange', .3, .34, .16, .08, .42, -.16, { b: .05 }); b.box('orange', .3, .34, .16, .08, .42, .16, { b: .05 });
+  b.cyl('dark', .15, .5, .12, .62, 0, { axis: 'z', seg: 20 }); b.box('dark', .24, .26, .26, -.18, .4, 0, { b: .04 }); b.cyl('grey', .09, .56, .12, .62, 0, { axis: 'z', seg: 16 });
+});
+part('armUpper', b => { b.cyl('orange', .15, .2, 0, 0, 0, { axis: 'z', seg: 20, b: .03 }); b.box('orange', A1, .2, .17, A1 / 2, -.1, 0, { b: .05 }); b.box('dark', A1 * .5, .04, .1, A1 / 2, .1, 0, { b: .01 }); b.cyl('orange', .14, .24, A1, 0, 0, { axis: 'z', seg: 20, b: .03 }); b.cyl('dark', .09, .3, A1, 0, 0, { axis: 'z', seg: 16 }); });
+part('armFore', b => { b.box('orange', .3, .2, .2, .04, -.06, 0, { b: .05 }); b.cyl('orange', .1, A2 * .74, A2 * .5, .02, 0, { axis: 'x', seg: 16, b: .02 }); b.cyl('dark', .08, .18, A2, 0, 0, { axis: 'z', seg: 16 }); b.tube('dark', [[-.05, .14, .06], [.25, .2, .08], [.6, .14, .07], [.8, .06, .05]], .022); });
+part('armHand', b => { b.cyl('dark', .065, .14, 0, -.12, 0, { seg: 14 }); b.cyl('steel', .085, .04, 0, -.16, 0, { seg: 16 }); b.box('dark', .12, .06, .36, 0, -.22, 0, { b: .015 }); });
+part('armJaw', b => { b.box('steel', .1, .17, .025, 0, -.38, 0, { b: .008 }); b.box('rubber', .08, .08, .012, 0, -.38, -.014, { b: .003 }); });
+part('armWeld', b => { b.cyl('dark', .05, .12, 0, -.24, 0, { seg: 12 }); b.cyl('copper', .022, .12, 0, -.35, 0, { seg: 10, r2: .034 }); });
+
+/* dispenser */
+part('srcBody', b => {
+  b.box('dark', 2.8, .1, 2.8, 0, 0, 0); for (const x of [-1.1, .75]) for (const z of [-1.1, 1.1]) b.box('green', .14, 1.5, .14, x, .1, z);
+  for (const z of [-1.1, 1.1]) b.box('green2', 1.9, .1, .08, -.17, .7, z); b.box('green2', .08, .1, 2.2, -1.1, .7, 0);
+  b.cyl('ivory', .42, .78, -.17, 1.0, 0, { r2: 1.42, seg: 4, off: PI / 4, b: .02, ry: 0 });
+  for (const s of [-1, 1]) { b.box('ivory', 2.1, .7, .07, -.17, 1.72, s * 1.0); b.box('ivory', .07, .7, 2.0, -.17 + s * 1.02, 1.72, 0); }
+  b.box('hazard', 2.2, .08, .05, -.17, 2.4, 1.0); b.box('hazard', 2.2, .08, .05, -.17, 2.4, -1.0); b.box('hazard', .05, .08, 2.05, -1.19, 2.4, 0); b.box('hazard', .05, .08, 2.05, .85, 2.4, 0);
+  b.cyl('steel', .3, .3, -.17, .76, 0, { seg: 18, r2: .4 }); stub(b, -.6, 1.5); legs(b, [-.4, 1.2], [-.4, .4], .4);
+  for (let i = 0; i < 7; i++) b.box('grey', .04, .03, .4, -1.28, .3 + i * .3, .7, { b: .005 }); b.box('grey', .04, 2.2, .03, -1.28, .1, .5, { b: .005 }); b.box('grey', .04, 2.2, .03, -1.28, .1, .9, { b: .005 });
+  andonPole(b, .85, 2.42, 1.0); pedestal(b, 1.1, 1.2);
+});
+part('srcBand', b => { for (const s of [-1, 1]) { b.box('lamp', 2.13, .2, .03, -.17, 1.95, s * 1.04, { b: .005 }); b.box('lamp', .03, .2, 2.05, -.17 + s * 1.065, 1.95, 0, { b: .005 }); } });
+part('srcGate', b => { b.box('orange', .5, .12, .5, -.17, .68, 0, { b: .03 }); b.cyl('steel', .04, .3, .2, .74, .1, { axis: 'x', seg: 10 }); });
+part('srcHeap', b => { b.geo('lamp', new THREE.SphereGeometry(1, 20, 8, 0, PI * 2, 0, PI / 2), T(0, 0, 0, .3, 0, 0, .98, .34, .96)); b.box('lamp', 1.96, .3, 1.92, 0, -.28, 0); });
+
+/* furnace */
+part('furBody', b => {
+  b.box('dark', 3.9, .12, 2.8, 0, 0, 0); b.box('green', 2.3, .5, 2.3, -.5, .12, 0, { b: .05 }); b.box('hazard', 2.34, .07, 2.34, -.5, .56, 0);
+  b.cyl('ivory', .98, 1.35, -.5, .62, 0, { seg: 36, b: .06 }); for (const y of [.75, 1.25, 1.75]) b.cyl('steel', 1.01, .07, -.5, y, 0, { seg: 36 });
+  b.cyl('brick', .8, .24, -.5, 1.9, 0, { seg: 32, b: .05 }); b.torus('brick', .56, .13, -.5, 2.16, 0, { rx: Math.PI / 2, ts: 30, rs: 10 }); b.torus('iron', .74, .05, -.5, 2.16, 0, { rx: Math.PI / 2, ts: 30 }); b.cyl('hot', .42, .02, -.5, 2.15, 0, { seg: 28 });
+  for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; b.box('grey', .06, 1.3, .06, -.5 + Math.cos(a) * 1.02, .64, Math.sin(a) * 1.02, { ry: -a, b: .012 }); }
+  b.cyl('dark', .2, 2.5, -1.55, .9, -.95, { seg: 18 }); b.cyl('steel', .24, .1, -1.55, 3.36, -.95, { seg: 18 }); b.cyl('steel', .23, .08, -1.55, 2.2, -.95, { seg: 18 });
+  b.tube('dark', [[-.8, 2.5, -.4], [-1.1, 2.75, -.7], [-1.55, 2.75, -.95]], .13);
+  b.box('ivory', .9, 1.2, .5, .85, .12, -1.1, { b: .04 }); b.box('grille', .7, .5, .03, .85, .3, -.84); b.box('screen', .4, .2, .02, .85, 1.02, -.845, { b: .004 });
+  for (const s of [0, .12, .24]) b.tube('copper', [[.45, .9 - s * .6, -.95 + s], [.1, .9 - s * .6, -.9 + s], [-.05, 1.0 + s, -.75 + s]], .035);
+  stub(b, -2, -1.4); stub(b, .7, 2); legs(b, [.9, 1.8], [-.4, .4], .4); andonPole(b, .85, 1.32, -1.1);
+  for (const s of [-1, 1]) b.box('green', .14, .9, .12, .42, .5, s * .62); b.box('hazard', .5, .05, .05, 1.2, .82, .62); b.box('yellow', .05, .4, .05, 1.44, .44, .62);
+});
+part('furMouth', b => { b.cyl('hot', .43, .015, -.5, 2.17, 0, { seg: 28 }); b.box('hot', .3, .3, .06, -.5, .95, 1.0, { b: .01 }); });
+part('furLadle', b => { b.cyl('dark', .24, .4, 0, -.26, 0, { r2: .34, seg: 22, b: .02 }); b.cyl('hot', .29, .02, 0, .12, 0, { seg: 20 }); b.box('dark', .2, .06, .2, .32, .08, 0); b.cyl('steel', .05, 1.3, 0, .0, 0, { axis: 'z', seg: 12 }); });
+part('stream', b => b.cyl('hot', .035, 1, 0, -1, 0, { seg: 8, b: .001 }));
+part('mould', b => { b.box('iron', .62, .08, .46, 0, 0, 0, { b: .012 }); for (const s of [-1, 1]) { b.box('iron', .62, .14, .06, 0, .04, s * .2, { b: .012 }); b.box('iron', .06, .14, .4, s * .28, .04, 0, { b: .012 }); } });
+part('melt', b => b.box('hot', .5, .02, .36, 0, 0, 0, { b: .002 }));
+
+/* press */
+part('prsBody', b => {
+  b.box('dark', 2.9, .1, 2.8, 0, 0, 0); b.box('green', 2.5, .32, 2.4, 0, .1, 0, { b: .04 }); b.box('hazard', 2.54, .07, 2.44, 0, .3, 0); b.box('steel', 1.3, .08, 1.4, 0, .42, 0); b.box('iron', .8, .02, .74, 0, .49, 0);
+  for (const x of [-.98, .98]) for (const z of [-.95, .95]) { b.cyl('bright', .1, 2.05, x, .4, z, { seg: 16 }); b.cyl('dark', .17, .14, x, .42, z, { seg: 6 }); b.cyl('dark', .17, .14, x, 2.2, z, { seg: 6 }); }
+  b.box('ivory', 2.5, .72, 2.4, 0, 2.32, 0, { b: .07 }); b.box('green', 2.53, .16, 2.43, 0, 2.6, 0, { b: .03 }); b.box('dark', 1.6, .1, 1.5, 0, 3.02, 0);
+  b.cyl('ivory2', .42, .46, 0, 3.1, 0, { seg: 28, b: .05 }); b.cyl('steel', .46, .06, 0, 3.2, 0, { seg: 28 }); b.cyl('dark', .12, .14, 0, 3.56, 0, { seg: 14 });
+  b.tube('red', [[.1, 3.62, 0], [.5, 3.6, .1], [.72, 3.4, .35], [.72, 3.05, .5]], .045); b.tube('grey', [[-.1, 3.6, 0], [-.45, 3.55, -.1], [-.65, 3.3, -.3], [-.65, 3.05, -.45]], .045);
+  b.cyl('red', .13, .5, .9, 3.02, -.8, { seg: 16, b: .05 }); b.cyl('red', .13, .5, .6, 3.02, -.85, { seg: 16, b: .05 });
+  stub(b, -1.5, -.64); stub(b, .64, 1.5); andonPole(b, -1.0, 3.02, .9); pedestal(b, 1.2, 1.25);
+  b.box('grille', .02, .3, 1.3, 1.26, 2.36, 0); b.box('white', .9, .22, .02, 0, 2.36, 1.21, { b: .003 }); b.box('red', .16, .16, .025, -.34, 2.39, 1.212, { b: .003 });
+});
+part('prsRam', b => { b.box('iron', .74, .16, .7, 0, 0, 0); b.box('orange', 1.75, .3, 1.7, 0, .16, 0, { b: .05 }); b.box('hazard', 1.78, .07, 1.73, 0, .19, 0); b.cyl('bright', .24, 1.7, 0, .46, 0, { seg: 22 }); for (const x of [-.98, .98]) for (const z of [-.95, .95]) b.cyl('dark', .16, .24, x, .18, z, { seg: 18 }); for (const x of [-.8, .8]) b.box('orange', .5, .2, .3, x, .2, 0); });
+
+/* winder: spindle along Z over the line */
+part('winBody', b => {
+  b.box('dark', 2.9, .1, 2.8, 0, 0, 0); b.box('green', 2.0, .32, 2.7, 0, .1, 0, { b: .04 });
+  b.box('ivory', 1.5, 1.25, .8, 0, .42, -.98, { b: .06 }); b.box('grille', .9, .4, .02, 0, .55, -1.385); b.box('green', 1.53, .14, .83, 0, 1.3, -.98, { b: .03 });
+  b.cyl('dark', .26, .16, 0, 1.0, -.55, { axis: 'z', seg: 22 }); b.box('ivory', .5, .95, .46, 0, .42, 1.0, { b: .05 }); b.cyl('steel', .09, .4, 0, 1.0, .68, { axis: 'z', seg: 14 });
+  for (const x of [-.52, .52]) b.cyl('bright', .05, 1.6, x, .75, .1, { axis: 'z', seg: 12 });
+  b.box('dark', .12, 1.0, .12, -.55, 1.62, -.98); b.box('dark', .12, 1.0, .12, .55, 1.62, -.98);
+  stub(b, -1.5, 1.5); andonPole(b, .6, 1.67, -1.2); pedestal(b, 1.2, 1.2);
+});
+part('winReel', b => { for (const s of [-1, 1]) { b.cyl('dark', .52, .05, 0, 0, s * .3, { axis: 'z', seg: 28 }); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; b.box('yellow', .28, .05, .015, Math.cos(a) * .26, Math.sin(a) * .26 - .025, s * .33, { rz: a, b: .004 }); } } b.cyl('copper', .4, .56, 0, 0, 0, { axis: 'z', seg: 28 }); for (let i = 0; i < 9; i++) b.torus('copper', .4, .03, 0, 0, -.24 + i * .06, { rs: 5, ts: 26 }); b.cyl('steel', .05, 1.2, 0, 0, 0, { axis: 'z', seg: 10 }); });
+part('winSpindle', b => { b.cyl('steel', .16, .1, 0, 0, -.38, { axis: 'z', seg: 18 }); for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2; b.box('dark', .16, .09, .12, Math.cos(a) * .13, Math.sin(a) * .13 - .045, -.32, { rz: a }); } b.cyl('dark', .24, .04, 0, 0, -.2, { axis: 'z', seg: 22 }); b.cyl('dark', .24, .04, 0, 0, .2, { axis: 'z', seg: 22 }); b.cyl('steel', .07, 1.0, 0, 0, .1, { axis: 'z', seg: 12 }); b.box('orange', .05, .4, .02, 0, -.2, .225, { b: .004 }); });
+part('winWire', b => { b.cyl('copper', 1, .36, 0, 0, 0, { axis: 'z', seg: 24, b: .02 }); for (let i = 0; i < 7; i++) b.torus('copper', 1, .07, 0, 0, -.15 + i * .05, { rs: 5, ts: 24 }); });
+part('winGuide', b => { b.box('orange', 1.2, .1, .14, 0, .7, 0, { b: .02 }); b.box('orange', .1, .5, .1, -.52, .74, 0); b.cyl('steel', .06, .1, -.4, 1.2, 0, { axis: 'z', seg: 12 }); b.box('dark', .2, .06, .08, -.46, 1.17, 0); });
+part('wire', b => b.cyl('copper', .012, 1, 0, 0, 0, { seg: 5, b: .001 }));
+
+/* injection moulder: clamps along Z across the line */
+part('mldBody', b => {
+  b.box('dark', 3.9, .1, 2.8, 0, 0, 0); b.box('green', 2.5, .3, 2.7, 0, .1, 0, { b: .04 }); b.box('hazard', 2.54, .06, 2.74, 0, .28, 0);
+  b.box('iron', 1.5, 1.35, .22, 0, .42, -.62); b.box('iron', 1.5, 1.35, .22, 0, .42, 1.22); for (const x of [-.6, .6]) for (const y of [.62, 1.55]) b.cyl('bright', .055, 1.9, x, y, .3, { axis: 'z', seg: 12 });
+  b.box('steel', .7, .7, .26, 0, .74, -.42, { b: .03 }); b.box('ivory', 1.3, 1.0, .6, 0, .42, -1.08, { b: .06 });
+  b.cyl('ivory', .3, 1.1, 0, 1.45, -1.0, { seg: 22, b: .04 }); for (const y of [1.6, 1.85, 2.1]) b.cyl('orange', .32, .1, 0, y, -1.0, { seg: 22 });
+  b.cyl('glass', .16, .5, 0, 2.5, -1.0, { r2: .5, seg: 22 }); b.cyl('ivory2', .52, .34, 0, 2.98, -1.0, { seg: 24 }); b.cyl('poly', .47, .04, 0, 3.3, -1.0, { seg: 24 });
+  b.box('ivory', .9, 1.35, .7, -1.35, .1, -.98, { b: .05 }); b.box('grille', .7, .5, .02, -1.35, .3, -.62); b.box('screen', .4, .26, .02, -1.35, 1.05, -.62, { b: .004 });
+  b.tube('grey', [[-.95, .9, -1], [-.75, .95, -1.05], [-.6, 1.0, -1.1]], .05); b.cyl('red', .12, .7, 1.4, .1, -.95, { seg: 16, b: .05 }); b.cyl('red', .12, .7, 1.68, .1, -.95, { seg: 16, b: .05 });
+  stub(b, -2, 2); andonPole(b, -1.35, 1.45, -1.1);
+});
+part('mldPlaten', b => { b.box('orange', 1.5, 1.3, .2, 0, .46, 0, { b: .04 }); b.box('steel', .7, .7, .26, 0, .74, -.2, { b: .03 }); b.box('black', .4, .24, .02, 0, .92, -.335, { b: .004 }); b.cyl('bright', .16, .9, 0, 1.09, .5, { axis: 'z', seg: 18 }); });
+
+/* assembly cell */
+part('asmBody', b => {
+  b.box('dark', 4.9, .08, 4.9, 0, 0, 0, { b: .02 }); b.box('grey', 4.6, .03, 4.6, 0, .08, 0, { b: .01 });
+  for (const x of [-2.38, 2.38]) for (const z of [-2.38, 2.38]) { b.box('yellow', .1, 1.5, .1, x, .08, z); }
+  const rail = (x, z, w, d) => { b.box('yellow', w, .05, d, x, 1.5, z, { b: .012 }); b.box('yellow', w, .04, d, x, .85, z, { b: .012 }); b.box('grille', Math.max(.015, w - .06), .5, Math.max(.015, d - .06), x, .16, z, { b: .003 }); };
+  for (const s of [-1, 1]) for (const k of [-1, 1]) { rail(s * 1.5, k * 2.38, 1.8, .05); rail(k * 2.38, s * 1.5, .05, 1.8); }
+  for (const s of [-.6, .6]) for (const k of [-1, 1]) { b.box('yellow', .07, 1.5, .07, s, .08, k * 2.38); b.box('yellow', .07, 1.5, .07, k * 2.38, .08, s); }
+  stub(b, -2.5, -1.0); stub(b, .7, 2.5); stubZ(b, -2.5, -1.0); stubZ(b, 1.0, 2.5); legs(b, [-2.2, -1.2, 1.2, 2.2], [-.4, .4], .4);
+  b.cyl('green', .62, .32, 0, .08, 0, { seg: 32, b: .04 }); b.box('ivory', .7, 1.25, .5, -1.95, .1, 1.95, { b: .04 }); b.box('grille', .5, .5, .02, -1.95, .3, 1.69); b.box('screen', .4, .24, .02, -1.95, .95, 2.21, { b: .004 });
+  andonPole(b, -1.95, 1.35, 1.95);
+  b.tube('dark', [[-1.6, .14, 1.9], [-.9, .13, 1.6], [.4, .13, 1.5], [.9, .14, 1.4]], .04); b.tube('dark', [[-1.95, .14, 1.6], [-1.7, .13, .8], [-1.6, .13, -.7], [-1.45, .14, -1.0]], .04);
+});
+part('asmTable', b => { b.cyl('steel', .6, .1, 0, .4, 0, { seg: 36 }); for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2 + PI / 4; b.box('orange', .16, .05, .08, Math.cos(a) * .47, .5, Math.sin(a) * .47, { ry: -a, b: .01 }); } b.cyl('dark', .3, .012, 0, .5, 0, { seg: 24 }); });
+
+/* packager */
+part('pakBody', b => {
+  b.box('dark', 3.9, .1, 2.8, 0, 0, 0); for (const s of [-1, 1]) { b.box('ivory', 3.0, .5, .7, 0, .1, s * .95, { b: .05 }); b.box('green', 3.03, .1, .73, 0, .515, s * .95, { b: .02 }); }
+  for (const x of [-1.05, 1.05]) for (const z of [-.72, .72]) b.box('green', .12, 1.6, .12, x, .5, z); for (const z of [-.72, .72]) b.box('green', 2.3, .14, .14, 0, 2.05, z, { b: .03 }); for (const x of [-1.05, 1.05]) b.box('green', .14, .14, 1.5, x, 2.05, 0, { b: .03 });
+  for (let i = 0; i < 8; i++) b.box(i & 1 ? 'card' : 'card2', .5, .035, .6, -1.5, .6 + i * .037, -.95, { b: .004 }); b.cyl('tape', .2, .1, .6, 1.35, .82, { axis: 'z', seg: 22 }); b.cyl('dark', .08, .16, .6, 1.35, .82, { axis: 'z', seg: 14 });
+  stub(b, -2, 2); legs(b, [-1.8, 1.8], [-.4, .4], .4); andonPole(b, 1.3, .6, -1.0); pedestal(b, 1.6, 1.15);
+});
+part('pakHead', b => { b.box('orange', .34, .3, .5, 0, 0, 0, { b: .04 }); b.cyl('dark', .1, .2, 0, 0, 0, { axis: 'z', seg: 16 }); b.box('steel', .1, .5, .1, 0, .28, 0); b.box('dark', .3, .12, 1.4, 0, .74, 0); });
+part('boxOpen', b => { b.box('card', .62, .02, .5, 0, 0, 0, { b: .003 }); for (const s of [-1, 1]) { b.box('card', .62, .4, .02, 0, 0, s * .24, { b: .003 }); b.box('card2', .02, .4, .48, s * .3, 0, 0, { b: .003 }); } });
+part('flapX', b => b.box('card', .62, .012, .25, 0, 0, .125, { b: .002 }));     // hinged on X axis
+part('flapZ', b => b.box('card2', .16, .012, .48, .08, 0, 0, { b: .002 }));
+
+/* storage rack */
+part('stoBody', b => {
+  b.box('dark', 3.9, .08, 2.9, 0, 0, 0);
+  for (const z of [-1.36, -.66, .66, 1.36]) for (const x of [-1.85, -.62, .62, 1.85]) b.box('blue', .08, 2.75, .08, x, .08, z, { b: .012 });
+  for (const s of [-1, 1]) for (const y of [.2, 1.1, 2.0]) { b.box('orange', 3.8, .1, .06, 0, y, s * 1.38, { b: .012 }); b.box('orange', 3.8, .1, .06, 0, y, s * .64, { b: .012 }); b.box('grey', 3.7, .02, .68, 0, y + .09, s * 1.01, { b: .004 }); }
+  for (const x of [-1.85, 1.85]) b.box('blue', .08, .08, 2.8, x, 2.8, 0, { b: .012 }); for (const z of [-.3, .3]) b.box('steel', 3.8, .05, .06, 0, 2.86, z);
+  stub(b, -2, 2); andonPole(b, 1.85, 2.86, 1.36);
+});
+part('stoMast', b => { for (const z of [-.5, .5]) b.box('yellow', .1, 2.2, .06, 0, .62, z); b.box('yellow', .24, .14, 1.1, 0, 2.72, 0); });
+part('stoFork', b => { b.box('dark', .3, .1, 1.0, 0, 0, 0); b.box('steel', .5, .03, .14, 0, .1, -.15); b.box('steel', .5, .03, .14, 0, .1, .15); });
+
+/* dispatch lift: pallet deck centred at x = 1.25 */
+part('dokBody', b => {
+  b.box('dark', 2.3, .08, 2.9, -1.3, 0, 0); stub(b, -2.5, -.75); legs(b, [-2.2, -1], [-.4, .4], .4); b.box('steel', .06, .3, .8, -.72, .44, 0);
+  for (const s of [-1, 1]) { b.box('hazard', 2.7, .16, .16, 1.12, 0, s * 1.38, { b: .03 }); } b.box('hazard', .16, .16, 2.9, 2.42, 0, 0, { b: .03 }); b.box('hazard', .16, .16, 2.9, -.16, 0, 0, { b: .03 });
+  for (const x of [-.1, 2.38]) for (const s of [-1.36, 1.36]) { b.box('green', .16, 2.3, .16, x, .1, s, { b: .03 }); } for (const s of [-1.36, 1.36]) b.box('green', 2.6, .16, .16, 1.14, 2.4, s, { b: .03 }); b.box('green', .16, .16, 2.8, 2.38, 2.4, 0, { b: .03 });
+  b.box('ivory', .6, 1.2, .5, -2.05, .08, -1.1, { b: .04 }); b.box('screen', .36, .24, .02, -2.05, .9, -.845, { b: .004 }); b.box('grille', .44, .4, .02, -2.05, .3, -.845); andonPole(b, -2.05, 1.28, -1.1);
+  b.box('white', 1.3, .3, .03, 1.14, 2.52, 1.4, { b: .005 }); for (let i = 0; i < 3; i++) b.box('green', .16, .2, .035, .75 + i * .32, 2.57, 1.402, { b: .005, rz: 0 });
+});
+part('dokPit', b => b.box('black', 2.4, .012, 2.6, 0, .004, 0, { b: .001 }));
+part('dokDoor', b => { b.box('steel', 1.2, .035, 2.58, 0, .02, 0, { b: .006 }); b.box('hazard', .12, .037, 2.56, 0, .02, 0, { b: .006 }); });
+part('pallet', b => { for (let i = 0; i < 7; i++) b.box('card2', 1.7, .035, .2, 0, .13, -.72 + i * .24, { b: .005 }); for (const z of [-.7, 0, .7]) b.box('card', 1.7, .1, .12, 0, .03, z, { b: .01 }); b.box('grey', 1.8, .03, 1.8, 0, 0, 0); for (const x of [-.6, .6]) for (const z of [-.6, .6]) b.cyl('bright', .06, 1.8, x, -1.8, z, { seg: 10 }); });
+
+/* shredder */
+part('shrBody', b => {
+  b.box('dark', 2.9, .1, 2.9, 0, 0, 0); for (const s of [-1, 1]) { b.box('green', 2.1, .5, .16, 0, .1, s * 1.0, { b: .03 }); b.box('green', .16, .5, 2.1, s * 1.0, .1, 0, { b: .03 }); }
+  for (const s of [-1, 1]) for (const k of [-1, 1]) { b.box('hazard', .62, .34, .14, k * .78, .6, s * 1.0, { b: .02 }); b.box('hazard', .14, .34, .62, s * 1.0, .6, k * .78, { b: .02 }); }
+  b.box('black', 1.86, .02, 1.86, 0, .12, 0); for (const s of [-1, 1]) { stub(b, s < 0 ? -1.5 : .9, s < 0 ? -.9 : 1.5); stubZ(b, s < 0 ? -1.5 : .9, s < 0 ? -.9 : 1.5); }
+  b.box('ivory', .55, .75, .5, 1.15, .1, -1.15, { b: .04 }); b.cyl('grey', .2, .4, 1.15, .95, -1.15, { seg: 18, b: .04 }); andonPole(b, -1.2, .1, -1.2); b.box('dark', .1, .2, .1, -1.2, 0, -1.2);
+});
+part('shrDrum', b => { b.cyl('iron', .3, 1.7, 0, 0, 0, { axis: 'z', seg: 18 }); for (let r = 0; r < 8; r++) for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + r * .32; b.box('bright', .15, .1, .1, Math.cos(a) * .34, Math.sin(a) * .34 - .05, -.75 + r * .214, { rz: a + .4, b: .012 }); } });
+
+/* generator */
+part('genBody', b => {
+  b.box('dark', 3.9, .16, 2.4, 0, 0, 0); b.box('green', 3.6, .14, 1.6, 0, .16, 0, { b: .03 });
+  b.cyl('ivory', .68, 1.3, -.75, 1.05, 0, { axis: 'x', seg: 32, b: .06 }); for (let i = 0; i < 9; i++) b.cyl('ivory2', .73, .05, -1.3 + i * .14, 1.05, 0, { axis: 'x', seg: 32, b: .01 }); b.box('ivory', .7, .3, .5, -.75, 1.65, 0, { b: .04 });
+  b.cyl('grey', .5, .4, .1, 1.05, 0, { axis: 'x', seg: 28 }); b.cyl('green', .78, .9, .75, 1.05, 0, { axis: 'x', seg: 32, b: .1 }); b.cyl('steel', .82, .08, .4, 1.05, 0, { axis: 'x', seg: 32 }); b.cyl('steel', .82, .08, 1.15, 1.05, 0, { axis: 'x', seg: 32 });
+  b.torus('dark', .74, .07, 1.45, 1.05, 0, { ry: PI / 2, ts: 32 }); b.cyl('black', .7, .03, 1.24, 1.05, 0, { axis: 'x', seg: 28 });
+  b.cyl('steel', .17, 1.6, .75, 1.75, 0, { seg: 18 }); b.cyl('dark', .22, .12, .75, 3.3, 0, { seg: 18 }); for (const x of [-1.1, -.4, .75]) b.box('dark', .3, .5, 1.1, x, .28, 0);
+  b.tube('yellow', [[1.0, .5, .9], [.6, .5, 1.0], [-.4, .5, 1.0], [-1.6, .5, .95], [-1.85, .3, .7]], .06); b.box('ivory', .5, .9, .36, -1.65, .16, -.9, { b: .04 }); b.box('screen', .3, .2, .02, -1.65, .75, -.715, { b: .004 }); andonPole(b, -1.65, 1.06, -.9);
+});
+part('genFan', b => { b.cyl('dark', .13, .1, 0, 0, 0, { axis: 'x', seg: 16 }); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; b.geo('steel', new THREE.BoxGeometry(.02, .52, .2), new THREE.Matrix4().makeRotationX(a).multiply(new THREE.Matrix4().makeTranslation(0, .36, 0)).multiply(new THREE.Matrix4().makeRotationY(.6))); } });
+
+part('lamp', b => b.cyl('lamp', .05, .11, 0, 0, 0, { seg: 14, b: .01 }));
+
+/* items: origin at the underside */
+const rock = (b, mat, r, x, y, z, sd) => { const g = new THREE.IcosahedronGeometry(r, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = Math.sin(p.getX(i) * 31 + sd) * Math.cos(p.getY(i) * 27 + sd * 2) * Math.sin(p.getZ(i) * 29 + sd * 3); const f = 1 + k * .28; p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * .85, p.getZ(i) * f); } g.computeVertexNormals(); b.geo(mat, g, T(x, y, z, sd)); };
+part('i_iron', b => { rock(b, 'ore', .15, -.05, .12, .03, 1); rock(b, 'ore2', .1, .11, .08, -.07, 2); rock(b, 'ore', .09, .08, .08, .1, 3); });
+part('i_copper', b => { rock(b, 'cu1', .15, -.05, .12, .03, 4); rock(b, 'cu2', .1, .11, .08, -.07, 5); rock(b, 'cu1', .09, .08, .08, .1, 6); });
+part('i_polymer', b => { b.box('poly', .3, .22, .3, 0, 0, 0, { b: .04 }); b.box('poly2', .31, .05, .12, 0, .1, 0, { b: .015 }); b.box('white', .12, .012, .16, 0, .218, 0, { b: .002 }); });
+const ingot = mat => b => { b.cyl(mat, .3, .15, 0, 0, 0, { r2: .24, seg: 4, off: PI / 4, b: .015 }); };
+part('i_steel', ingot('hotmetal')); part('i_cuingot', ingot('hotcopper'));
+for (const k of ['i_steel', 'i_cuingot']) PART[k].scale(1.02, 1, .62);
+const housingG = (b, y = 0) => { b.cyl('iron', .2, .05, 0, y, 0, { seg: 24 }); b.cyl('steel', .165, .24, 0, y + .04, 0, { seg: 24 }); b.torus('steel', .15, .025, 0, y + .285, 0, { rx: PI / 2, ts: 24, rs: 6 }); for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; b.box('grey', .045, .2, .014, Math.cos(a) * .175, y + .06, Math.sin(a) * .175, { ry: -a, b: .003 }); } };
+part('i_housing', b => { housingG(b); b.cyl('black', .125, .01, 0, .285, 0, { seg: 20 }); });
+part('i_coil', b => { b.cyl('dark', .17, .03, 0, 0, 0, { seg: 22 }); b.cyl('dark', .17, .03, 0, .2, 0, { seg: 22 }); b.cyl('copper', .14, .18, 0, .025, 0, { seg: 22 }); for (let i = 0; i < 6; i++) b.torus('copper', .14, .016, 0, .045 + i * .028, 0, { rx: PI / 2, rs: 5, ts: 22 }); b.cyl('black', .06, .01, 0, .226, 0, { seg: 14 }); });
+part('i_shell', b => { b.box('orange', .42, .05, .34, 0, 0, 0, { b: .02 }); for (const s of [-1, 1]) b.box('orange', .42, .2, .04, 0, .02, s * .15, { b: .015 }); b.box('orange', .04, .16, .3, -.19, .02, 0, { b: .015 }); for (const x of [-.06, .06]) b.box('red', .02, .1, .28, x, .03, 0, { b: .004 }); });
+part('i_motor', b => { housingG(b); b.cyl('copper', .12, .05, 0, .27, 0, { seg: 20 }); b.cyl('bright', .035, .2, 0, .28, 0, { seg: 12 }); b.cyl('dark', .07, .03, 0, .31, 0, { seg: 14 }); });
+part('i_drive', b => { b.box('dark', .46, .04, .36, 0, 0, 0, { b: .012 }); b.box('orange', .4, .24, .34, -.02, .03, 0, { b: .05 }); for (let i = 0; i < 4; i++) b.box('red', .02, .02, .3, -.14 + i * .07, .262, 0, { b: .004 }); b.cyl('steel', .12, .06, .2, .15, 0, { axis: 'x', seg: 20 }); b.cyl('bright', .035, .14, .28, .15, 0, { axis: 'x', seg: 12 }); b.box('white', .16, .1, .006, -.05, .1, .17, { b: .001 }); });
+part('i_carton', b => { b.box('card', .62, .42, .5, 0, 0, 0, { b: .012 }); b.box('tape', .624, .425, .07, 0, 0, 0, { b: .006 }); b.box('white', .2, .13, .008, .12, .16, .25, { b: .001 }); b.box('green', .2, .035, .01, .12, .25, .25, { b: .001 }); b.box('orange', .1, .1, .006, -.18, .22, .25, { b: .001 }); });
+part('tagBad', b => { b.geo(['#ff3a22', 0, .4, 2.5], new THREE.OctahedronGeometry(.07), T(0, 0, 0, 0, 0, 0, 1, 1.4, 1)); });
+const ITEM_H = { iron: .22, copper: .22, polymer: .22, steel: .15, cuingot: .15, housing: .3, coil: .23, shell: .22, motor: .4, drive: .28, carton: .42 };
+
+/* ════════════════════════════════════════════════════════════════════
+   POSING — each frame every machine is posed from its simulation state.
+   put(part, localMatrix, r, g, b, glow)
+   ════════════════════════════════════════════════════════════════════ */
+const putItem = (put, it, x, y, z, ry = 0, s = 1) => { const h = it.heat || 0, d = it.bad && it.scan === 2 ? .62 : 1; put('i_' + it.type, T(x, y, z, ry, 0, 0, s), lerp(d, 1.7, h), lerp(d, .55, h), lerp(d, .16, h), h * 6); };
+const fakeItem = (type, heat = 0) => ({ type, heat, bad: false, scan: 0 });
+
+function andon(put, e, x, y, z, t) {
+  const s = e.status, on = [s === 'blocked', s === 'starved' || s === 'hold' || s === 'idle', s === 'work'], pulse = .75 + .25 * Math.sin(t * 6);
+  put('lamp', T(x, y + .58, z), .9, .12, .06, on[0] ? 5 * pulse : .05); put('lamp', T(x, y + .46, z), 1, .55, .06, on[1] ? 3.2 : .05); put('lamp', T(x, y + .34, z), .12, .85, .3, on[2] ? 3 : .05);
+}
+/* two-link robot; target is the gripper tip in machine space. Returns the tip. */
+function robot(put, bx, by, bz, yaw, r, ty, S, grip, tool) {
+  const B = T(bx, by, bz, yaw), sh = .62 * S, ox = .12 * S, l1 = A1 * S, l2 = A2 * S, wy = ty - by + .4 * S;
+  let rr = r - ox, h = wy - sh, D = Math.hypot(rr, h); const mx = (l1 + l2) * .998; if (D > mx) { rr *= mx / D; h *= mx / D; D = mx; }
+  D = Math.max(D, .25 * S);
+  const a = Math.atan2(h, rr), a1 = a + Math.acos(clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1));
+  const ex = Math.cos(a1) * l1, ey = Math.sin(a1) * l1, a2 = Math.atan2(h - ey, rr - ex), wx = ox + ex + Math.cos(a2) * l2, wyy = sh + ey + Math.sin(a2) * l2;
+  put('armBase', T(bx, by, bz, 0, 0, 0, S)); put('armTurret', X_(B, T(0, 0, 0, 0, 0, 0, S)));
+  put('armUpper', X_(B, T(ox, sh, 0, 0, 0, a1, S))); put('armFore', X_(B, T(ox + ex, sh + ey, 0, 0, 0, a2, S))); put('armHand', X_(B, T(wx, wyy, 0, 0, 0, 0, S)));
+  if (tool === 'weld') put('armWeld', X_(B, T(wx, wyy, 0, 0, 0, 0, S)));
+  else { const g = (.08 + .1 * grip) * S; put('armJaw', X_(B, T(wx, wyy, g, 0, 0, 0, S))); put('armJaw', X_(B, T(wx, wyy, -g, PI, 0, 0, S))); }
+  return [bx + Math.cos(yaw) * wx, by + wyy - .4 * S, bz - Math.sin(yaw) * wx];
+}
+const angLerp = (a, b, t) => { let d = (b - a) % (PI * 2); if (d > PI) d -= PI * 2; if (d < -PI) d += PI * 2; return a + d * t; };
+const RAWCOL = { iron: [.42, .16, .09], copper: [.09, .42, .33], polymer: [.1, .34, .62] };
+
+const MODEL = {
+  belt: {},
+  splitter: { stat(e, put) { put('deckBase', T()); put('deckBalls', T()); }, dyn(e, t, put) { e.vr = angLerp(e.vr || 0, e.lastOut === undefined ? 0 : -((e.lastOut - e.dir) * PI / 2), .15); put('splitTop', T(0, 0, 0, e.vr)); } },
+  sorter: {
+    stat(e, put) { put('deckBase', T()); put('deckBalls', T()); put('sortArch', T()); },
+    dyn(e, t, put) {
+      const rel = e.lastOut === undefined ? 0 : ((e.lastOut - e.dir) & 3), a = rel === 1 ? -.7 : rel === 3 ? .7 : 0;
+      e.vr = lerp(e.vr || 0, a, .22); put('paddle', T(.02, 0, rel === 1 ? -.34 : .34, e.vr, 0, 0));
+      const f = e.flash; put('beam', T(-.3, 0, 0, 0, 0, 0, .6, .82, 1), .2, .9, 1, f * 3);
+      const R = e.rules || {}; for (const [k, r] of [['L', PI / 2], ['F', 0], ['R', -PI / 2]]) { const c = R[k] === 'none' ? [.1, .1, .1] : R[k] === 'defect' ? [1, .15, .08] : [.2, .9, .4]; put('exitArrow', T(0, 0, 0, r), ...c, R[k] === 'none' ? 0 : 1.6); }
+    }
+  },
+  junction: { stat(e, put) { put('deckBase', T()); put('deckBalls', T()); put('juncPosts', T()); } },
+  scanner: { stat(e, put) { put('scanGate', T()); }, dyn(e, t, put) { const f = e.flash, b = e.lastBad; if (f > .02) put('beam', T(0, 0, 0), b ? 1 : .2, b ? .12 : 1, b ? .06 : .45, 1 + f * 5); else put('beam', T(0, .54, 0, 0, 0, 0, 1, .02, 1), .2, 1, .45, 2); put('lamp', T(0, 1.32, .4), b && f > 0 ? 1 : .15, b && f > 0 ? .1 : .9, .15, .4 + f * 5); } },
+  arm: {
+    dyn(e, t, put) {
+      const S = e.reach === 2 ? 1.14 : .82, R = e.reach || 1, y = e.yaw ?? 1; let yaw = y * PI, r = R, ty = .8;
+      const top = e.held ? ITEM_H[e.held.type] : .25, low = .5 + top * .72;
+      if (e.ph === 1) { ty = lerp(1.0, low, seg(e.tm, 0, .16)); if (e.tm > .2) ty = lerp(low, 1.1, seg(e.tm, .2, .28)); }
+      else if (e.ph === 2) ty = 1.1 + .35 * Math.sin(y * PI); else if (e.ph === 3) ty = lerp(1.1, low + .06, seg(e.tm, 0, .2)); else if (e.ph === 4) ty = lerp(low, 1.0, seg(e.tm, 0, .15)) + .3 * Math.sin(y * PI); else ty = 1.0;
+      r = lerp(R, R * .78, Math.sin(y * PI));
+      const tip = robot(put, 0, 0, 0, yaw, r, ty, S, e.held && !(e.ph === 1 && e.tm < .16) ? .25 : 1);
+      if (e.held) {
+        const g = e.ph === 1 ? seg(e.tm, .1, .2) : 1; let x = tip[0], yy = tip[1] - top * .72, z = tip[2], ry = yaw;
+        if (g < 1 && e.from && !e.fake) { const [lx, lz] = rotOff(e.from[0] - e.cx, e.from[1] - e.cz, (4 - e.dir) & 3); x = lerp(lx, x, g); z = lerp(lz, z, g); yy = lerp(.5, yy, g); }
+        putItem(put, e.held, x, yy, z, ry);
+      }
+      put('lamp', T(-.12 * S, .72 * S, 0, 0, 0, 0, .7), e.status === 'blocked' ? 1 : .15, e.status === 'blocked' ? .12 : .9, .12, 1.6);
+    }
+  },
+  source: {
+    stat(e, put) { put('srcBody', T()); },
+    dyn(e, t, put) {
+      const c = RAWCOL[e.mat] || RAWCOL.iron, k = clamp((e.stock || 0) / 60, 0, 1), run = e.status === 'work'; put('srcBand', T(), c[0] * 1.3, c[1] * 1.3, c[2] * 1.3, .15);
+      put('srcHeap', T(-.17, 1.55 + .72 * k, 0), c[0], c[1], c[2], 0); put('srcGate', T(run ? Math.sin(t * 46) * .012 : 0, 0, 0));
+      if (e.tm > .55 && run) { const q = (e.tm - .55) / .45; putItem(put, fakeItem(e.mat), lerp(-.1, 1.4, smooth((q - .25) / .75)), .5 + .25 * (1 - clamp(q * 4, 0, 1)), 0); }
+      andon(put, e, .85, 2.42, 1.0, t);
+    }
+  },
+  furnace: {
+    stat(e, put) { put('furBody', T()); },
+    dyn(e, t, put) {
+      const p = e.job ? e.prog : -1, on = e.job && e.on; e.gl = lerp(e.gl || .15, on ? 1 : .15, .04); const fl = e.gl * (1 + .12 * Math.sin(t * 13 + e.seed) + .08 * Math.sin(t * 29));
+      put('furMouth', T(), 1, .8, .7, fl);
+      if (e.job && p < .18) putItem(put, e.job.items[0], lerp(-1.9, -.95, p / .18), .5, 0);
+      const tilt = p < 0 ? 0 : -1.15 * (seg(p, .42, .54) - seg(p, .74, .86)); put('furLadle', T(.42, 1.52, 0, 0, 0, tilt), 1, 1, 1, .5 + e.gl * .6);
+      const pour = p > .53 && p < .77 ? Math.min(1, (p - .53) / .04, (.77 - p) / .04) : 0;
+      if (pour > 0) { put('stream', T(.8, 1.32, 0, 0, 0, 0, pour, .82, pour), 1, .9, .8, 1.3); if (!e.fake) fx.spark(e, .82, .55, 0, .35, 1.1); }
+      const fill = p < .53 ? 0 : seg(p, .55, .76); put('mould', T(.95, .5, 0, 0, 0, 0, 1)); if (fill > 0 && p < .98) put('melt', T(.95, .54 + .07 * fill, 0), 1, .75, .55, 1.1);
+      if (!e.fake && on) { if (Math.random() < .25) fx.smoke(e, -1.55, 3.5, -.95, .5, .55); fx.glow(e, -.5, 0, 0, 3.6, fl * .5); }
+      if (e.outq && e.outq.length) putItem(put, e.outq[0], 1.6, .5, 0);
+      andon(put, e, .85, 1.32, -1.1, t);
+    }
+  },
+  press: {
+    stat(e, put) { put('prsBody', T()); },
+    dyn(e, t, put) {
+      const p = e.job ? e.prog : -1; let y = 1.62;
+      if (p > .2) y = p < .42 ? lerp(1.62, .78, Math.pow((p - .2) / .22, 2.4)) : p < .52 ? .72 : lerp(.72, 1.62, seg(p, .52, .8));
+      put('prsRam', T(0, y, 0));
+      if (e.job) { if (p < .43) putItem(put, e.job.items[0], lerp(-1.4, 0, seg(p, 0, .18)), .5, 0); else putItem(put, { type: 'housing', heat: 0 }, lerp(0, 1.4, seg(p, .78, 1)), .5, 0); }
+      if (p > .42 && !e.hit && !e.fake) { e.hit = 1; fx.spark(e, 0, .62, 0, 16, 3.2); for (let i = 0; i < 5; i++) fx.smoke(e, (i - 2) * .3, .6, (i & 1 ? .7 : -.7), .35, .8); sfx.thump(e); }
+      if (e.outq && e.outq.length) putItem(put, e.outq[0], 1.3, .5, 0);
+      andon(put, e, -1.0, 3.02, .9, t);
+    }
+  },
+  winder: {
+    stat(e, put) { put('winBody', T()); },
+    dyn(e, t, put) {
+      const p = e.job ? e.prog : -1, w = p > .16 && p < .88 ? 1 : 0; e.va = lerp(e.va || 0, w, .08); e.vr = (e.vr || 0) + (e.fake ? 0 : e.va * (e.speed || 1) * fx.dt * 17);
+      const fill = p < 0 ? 0 : seg(p, .16, .88), g = Math.sin((e.vr || 0) * .12) * .15;
+      put('winSpindle', T(0, 1.0, 0, 0, 0, -e.vr)); if (fill > .02 && p < .93) { const r = .08 + .13 * fill; put('winWire', T(0, 1.0, 0, 0, 0, -e.vr, r, r, 1)); }
+      put('winReel', T(0, 2.45, -.98, 0, 0, -e.vr * .22)); put('winGuide', T(0, 0, g));
+      const ax = -.4, ay = 1.24, bx = -.3, by = 2.3, bz = -.98, dx = bx - ax, dy = by - ay, dz = bz - g, L = Math.hypot(dx, dy, dz); put('wire', X_(T(ax, ay, g), new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / L, dy / L, dz / L))).scale(new THREE.Vector3(1, L, 1))));
+      if (e.job) { if (p < .16) putItem(put, e.job.items[0], lerp(-1.4, -.3, p / .16), .5, 0); if (p > .9) putItem(put, fakeItem('coil'), lerp(0, 1.3, seg(p, .92, 1)), lerp(.85, .5, seg(p, .9, .94)), 0); }
+      if (e.outq && e.outq.length) putItem(put, e.outq[0], 1.25, .5, 0);
+      andon(put, e, .6, 1.67, -1.2, t);
+    }
+  },
+  moulder: {
+    stat(e, put) { put('mldBody', T()); },
+    dyn(e, t, put) {
+      const p = e.job ? e.prog : -1, c = p < 0 ? 0 : seg(p, .14, .3) - seg(p, .74, .86); put('mldPlaten', T(0, 0, lerp(.76, .06, c)));
+      if (e.job) { if (p < .16) putItem(put, e.job.items[0], lerp(-1.8, -.7, p / .16), .5, 0, 0, 1); if (p > .76) { const q = seg(p, .84, .9); putItem(put, fakeItem('shell'), lerp(0, 1.7, seg(p, .9, 1)), lerp(.98, .5, q), -.05 * (1 - q)); } }
+      if (p > .73 && p < .78 && !e.fake && !e.hit) { e.hit = 1; for (let i = 0; i < 4; i++) fx.smoke(e, (i - 1.5) * .3, 1.4, .1, .3, .6); }
+      if (e.outq && e.outq.length) putItem(put, e.outq[0], 1.6, .5, 0);
+      andon(put, e, -1.35, 1.45, -1.1, t);
+    }
+  },
+  assembler: {
+    stat(e, put) { put('asmBody', T()); },
+    dyn(e, t, put) {
+      const p = e.job ? e.prog : -1, pads = [[-1.35, 0], [0, -1.35], [0, 1.35]], R = RECIPES[e.recipe] || RECIPES.motor, ty = Object.keys(R.in), S = 1.08;
+      const base = [[-1.42, -1.42], [1.42, 1.42]], pad = ty.map((k, i) => (e.pad && e.pad[k] !== undefined) ? e.pad[k] : (i ? 2 : 1)); if (pad[0] === pad[1]) pad[1] = (pad[0] + 1) % 3;
+      const arm = pad.map(q => q === 2 ? 1 : 0); const two = arm[0] !== arm[1];
+      const win = two ? [[.02, .36], [.2, .56]] : [[.02, .33], [.33, .62]];
+      const spin = e.job ? seg(p, .6, .9) * PI : 0; put('asmTable', T(0, 0, 0, spin));
+      // queued stock visible on the pads
+      if (e.inv) ty.forEach((k, i) => (e.inv[k] || []).slice(0, 3).forEach((it, n) => { const [x, z] = pads[pad[i]]; const d = 1 + n * .4; putItem(put, it, x * d, .5, z * d); }));
+      const polar = (b, x, z) => { const dx = x - b[0], dz = z - b[1]; return [Math.atan2(-dz, dx), Math.hypot(dx, dz)]; };
+      const nestY = i => .5 + (i ? ITEM_H[ty[0]] * .55 : 0);
+      for (let a = 0; a < 2; a++) {
+        const B = base[a], idle = polar(B, a ? .45 : -.45, a ? .45 : -.45); let yaw = idle[0], r = idle[1] * .8, y = 1.35, grip = 1, hold = null, weld = false;
+        if (e.job) for (let i = 0; i < 2; i++) if (arm[i] === a) {
+          const [w0, w1] = win[i], q = (p - w0) / (w1 - w0); if (q < 0 || q > 1.25) continue;
+          const [px, pz] = pads[pad[i]], A = polar(B, px, pz), N = polar(B, 0, 0), h = ITEM_H[ty[i]];
+          const lo = .5 + h * .72, nl = nestY(i) + h * .72;
+          if (q < .28) { const k = smooth(q / .2); yaw = angLerp(idle[0], A[0], k); r = lerp(idle[1] * .8, A[1], k); y = lerp(1.35, lo, k); }
+          else if (q < .88) { const k = smooth((q - .36) / .42), u = seg(q, .28, .4), d = seg(q, .74, .88); yaw = angLerp(A[0], N[0], k); r = lerp(A[1], N[1], k); y = lerp(lerp(lo, 1.25, u), nl, d); hold = i; grip = .25; }
+          else { const k = seg(q, .9, 1.25); yaw = angLerp(N[0], idle[0], k); r = lerp(N[1], idle[1] * .8, k); y = lerp(nl, 1.35, k); }
+        }
+        if (e.job && p > .62 && p < .9 && a === 1) { const k = seg(p, .62, .68) - seg(p, .84, .9), N = polar(B, .1, .1); yaw = angLerp(idle[0], N[0], k); r = lerp(idle[1] * .8, N[1], k); y = lerp(1.35, .92, k); weld = true; if (k > .95 && !e.fake) { fx.spark(e, .08, .85, .08, .8, 1.8); fx.glow(e, 0, .01, 0, 1.8, .35 + Math.random() * .25, .6, .8, 1); } }
+        const tip = robot(put, B[0], .08, B[1], yaw, r, y, S, grip, weld ? 'weld' : 'grip');
+        if (hold !== null) putItem(put, e.job.items.find(q => q.type === ty[hold]) || fakeItem(ty[hold]), tip[0], tip[1] - ITEM_H[ty[hold]] * .72, tip[2], 0);
+      }
+      if (e.job) {
+        const out = seg(p, .9, 1); if (p < .86) ty.forEach((k, i) => { const [w0, w1] = win[i]; if ((p - w0) / (w1 - w0) > .88) putItem(put, fakeItem(k), 0, nestY(i), 0, spin); }); else putItem(put, fakeItem(R.out), lerp(0, 1.7, out), .5, 0, spin * (1 - out));
+      }
+      if (e.outq && e.outq.length) putItem(put, e.outq[0], 1.9, .5, 0);
+      andon(put, e, -1.95, 1.35, 1.95, t);
+    }
+  },
+  packager: {
+    stat(e, put) { put('pakBody', T()); },
+    dyn(e, t, put) {
+      const p = e.job ? e.prog : -1, hx = p > .66 && p < .84 ? lerp(-.55, .55, (p - .66) / .18) : -.8; put('pakHead', T(hx, p > .64 && p < .86 ? 1.0 : 1.2, 0));
+      if (e.job) {
+        const s = seg(p, 0, .14), cx = 0, up = p > .84;
+        if (!up) {
+          put('boxOpen', T(cx, .5, 0, 0, 0, 0, 1, Math.max(.05, s), 1)); const f1 = lerp(-1.9, 0, seg(p, .46, .56)), f2 = lerp(-1.9, 0, seg(p, .54, .64)), yy = .5 + .4 * s;
+          if (s > .5) { put('flapZ', T(-.3, yy, 0, 0, 0, -f1)); put('flapZ', X_(T(.3, yy, 0, PI), T(0, 0, 0, 0, 0, -f1))); put('flapX', T(0, yy + .012, -.25, 0, f2, 0)); put('flapX', X_(T(0, yy + .012, .25, PI), T(0, 0, 0, 0, f2, 0))); }
+          for (let i = 0; i < 2; i++) { const a = .16 + i * .14, q = seg(p, a, a + .12); if (p > a) putItem(put, fakeItem('drive'), i ? .1 : -.1, lerp(1.7, .53, q * q), i ? .1 : -.1, i ? PI : 0, .62); }
+        } else putItem(put, fakeItem('carton'), lerp(0, 1.6, seg(p, .86, 1)), .5, 0);
+      }
+      if (e.inv && e.inv.drive) e.inv.drive.slice(0, 4).forEach((it, i) => putItem(put, it, -1.7 + (i >> 1) * .5, .62, (i & 1 ? -.85 : .85), 0, .8));
+      if (e.outq && e.outq.length) putItem(put, e.outq[0], 1.55, .5, 0);
+      andon(put, e, 1.3, .6, -1.0, t);
+    }
+  },
+  storage: {
+    stat(e, put) { put('stoBody', T()); },
+    dyn(e, t, put) {
+      const n = e.inv ? e.inv.length : 0, slot = i => { const l = i % 24, k = l % 4, s = (l >> 2) & 1, y = (l >> 3); return [-1.4 + k * .93, .32 + y * .9, (s ? -1 : 1) * 1.01]; };
+      for (let i = 0; i < Math.min(n, 48); i++) { const it = e.inv[i], [x, y, z] = slot(i); const o = n > 24 ? (i >= 24 ? .2 : -.2) : 0; putItem(put, it, x + o, y, z, 0, n > 24 && it.type === 'carton' ? .72 : 1); }
+      const tgt = n && e.kick > 0 ? slot(n - 1) : slot(Math.floor((t * .15 + (e.seed || 0)) % 24)); const act = n > 0 || (e.kick || 0) > 0; e.mx = lerp(e.mx ?? 0, act ? tgt[0] : -1.5, .04); e.my = lerp(e.my ?? .9, act ? Math.max(.95, tgt[1]) : 1.0, .04);
+      put('stoMast', T(e.mx, 0, 0)); put('stoFork', T(e.mx, e.my, 0)); andon(put, e, 1.85, 2.86, 1.36, t);
+    }
+  },
+  dock: {
+    stat(e, put) { put('dokBody', T()); put('dokPit', T(1.13, 0, 0)); },
+    dyn(e, t, put) {
+      const L = e.lift ?? -1, dn = L < 0 ? 0 : L < .5 ? seg(L, .02, .46) : 1 - seg(L, .6, 1), y = -2.6 * dn, open = L < 0 ? 1 : 1 - (seg(L, .38, .5) - seg(L, .55, .66));
+      if (dn < .98) { put('pallet', T(1.13, y + .02, 0)); (e.pallet || []).forEach((it, i) => { const k = i & 3, ly = i >> 2; putItem(put, it, 1.13 + (k & 1 ? .37 : -.37), y + .19 + ly * .43, k & 2 ? .32 : -.32, 0, 1); }); }
+      const dx = lerp(.62, 1.86, open) ; if (open < .98) { put('dokDoor', T(1.13 + dx - .0 - .0 > 0 ? 1.13 + lerp(.6, 1.2, open) : 0, 0, 0, 0, 0, 0, 1 - open, 1, 1)); put('dokDoor', T(1.13 - lerp(.6, 1.2, open), 0, 0, 0, 0, 0, 1 - open, 1, 1)); }
+      // palletising robot
+      const S = 1.18, B = [-.85, .08, 1.02], p = e.job ? e.prog : -1, i = (e.pallet ? e.pallet.length : 0) - (e.dropped ? 1 : 0), k = i & 3, ly = i >> 2;
+      const pol = (x, z) => [Math.atan2(-(z - B[2]), x - B[0]), Math.hypot(x - B[0], z - B[2])], src = pol(-1.35, 0), dst = pol(1.13 + (k & 1 ? .37 : -.37), k & 2 ? .32 : -.32), h = e.job ? ITEM_H[e.job.type] : .4;
+      let yaw = src[0], r = src[1], ty = 1.45, hold = false; const lo = .5 + h * .8, dl = .19 + Math.max(0, ly) * .43 + h * .8;
+      if (p >= 0) { if (p < .16) ty = lerp(1.45, lo, seg(p, 0, .14)); else if (p < .62) { hold = true; const q = seg(p, .26, .5); yaw = angLerp(src[0], dst[0], q); r = lerp(src[1], dst[1], q); ty = lerp(lerp(lo, 1.65, seg(p, .16, .28)), dl, seg(p, .48, .6)); } else { const q = seg(p, .7, .96); yaw = angLerp(dst[0], src[0], q); r = lerp(dst[1], src[1], q); ty = lerp(dl, 1.6, seg(p, .62, .74)); } }
+      const tip = robot(put, B[0], B[1], B[2], yaw, r, ty, S, e.job && p > .14 && p < .62 ? 1.1 : 1.6);
+      if (e.job && p < .62) hold ? putItem(put, e.job, tip[0], tip[1] - h * .8, tip[2], 0) : putItem(put, e.job, -1.35, .5, 0);
+      (e.queue || []).forEach((it, n) => putItem(put, it, -1.35 - (n + (e.job && p < .2 ? 1 : 0)) * .76, .5, 0)); andon(put, e, -2.05, 1.28, -1.1, t);
+    }
+  },
+  recycler: {
+    stat(e, put) { put('shrBody', T()); },
+    dyn(e, t, put) {
+      const p = e.job ? e.prog : -1; e.vr = (e.vr || 0) + (e.fake ? 0 : fx.dt * (e.on ? (e.job ? 5 : 1.2) : 0)); put('shrDrum', T(-.42, .36, 0, 0, 0, -e.vr)); put('shrDrum', T(.42, .36, 0, PI, 0, -e.vr));
+      if (e.job) { const j = Math.sin(t * 50) * .02; putItem(put, e.job, j, lerp(.75, .15, seg(p, .1, .9)), 0, p * 2, lerp(1, .35, p)); if (!e.fake && Math.random() < .5) fx.spark(e, 0, .55, 0, 1, 1.6); }
+      andon(put, e, -1.2, .1, -1.2, t);
+    }
+  },
+  generator: {
+    stat(e, put) { put('genBody', T()); },
+    dyn(e, t, put) { put('genFan', T(1.4, 1.05, 0, 0, e.spin || 0, 0)); if (!e.fake && e.on && Math.random() < .12 + .3 * (e.load || 0)) fx.smoke(e, .75, 3.45, 0, .45, .7); andon(put, e, -1.65, 1.06, -.9, t); }
+  },
+};
+/* ════════════════════════════════════════════════════════════════════
+   RENDERING
+   ════════════════════════════════════════════════════════════════════ */
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(20, 1, 5, 400);
+const orbit = new OrbitControls(camera, canvas);
+orbit.enableDamping = true; orbit.dampingFactor = .09; orbit.maxPolarAngle = 1.36; orbit.minPolarAngle = .12; orbit.minDistance = 9; orbit.maxDistance = 190; orbit.zoomToCursor = true; orbit.screenSpacePanning = false; orbit.panSpeed = 1.1;
+orbit.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+const U = { time: { value: 0 }, grid: { value: 0 }, night: { value: 0 }, noise: { value: null }, hall: { value: new THREE.Vector2(48, 32) }, arrows: { value: .16 } };
+
+/* tileable value-noise texture used for wear, stains and concrete */
+U.noise.value = (() => {
+  const N = 256, d = new Uint8Array(N * N * 4), rnd = n => { let s = n * 7919 + 13; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+  const oct = (f, sd) => { const r = rnd(sd), g = Array.from({ length: f * f }, r); return (x, y) => { const u = x / N * f, v = y / N * f, i = Math.floor(u), j = Math.floor(v), a = smooth(u - i), b = smooth(v - j), q = (m, n) => g[(n % f) * f + (m % f)]; return lerp(lerp(q(i, j), q(i + 1, j), a), lerp(q(i, j + 1), q(i + 1, j + 1), a), b); }; };
+  const A = [4, 8, 16, 32, 64, 128].map((f, i) => oct(f, i + 1)), B = [8, 16, 64].map((f, i) => oct(f, i + 20)), r = rnd(99);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = (y * N + x) * 4; let v = 0, w = .5; for (const o of A) { v += o(x, y) * w; w *= .55; } let q = 0; w = .55; for (const o of B) { q += o(x, y) * w; w *= .5; } d[k] = clamp(v / 1.05, 0, 1) * 255; d[k + 1] = clamp(q, 0, 1) * 255; d[k + 2] = r() * 255; d[k + 3] = 255; }
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+})();
+
+/* universal machine material: reads aMat per vertex and iTint per instance */
+function makeMat(extra = {}) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, ...extra });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uTime: U.time, uNoise: U.noise, uNight: U.night });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec4 aMat; attribute vec4 iTint; varying vec4 vMat; varying vec4 vTint; varying vec3 vObj; varying vec3 vON; varying vec3 vWp;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vMat=aMat; vTint=iTint; vObj=position; vON=normal; vWp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float uTime; uniform float uNight; uniform sampler2D uNoise; varying vec4 vMat; varying vec4 vTint; varying vec3 vObj; varying vec3 vON; varying vec3 vWp; float gWear; float gEm; float gRough;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 an=abs(vON); vec2 tuv = an.y>.6? vObj.xz : (an.x>an.z? vObj.zy : vObj.xy);
+      vec4 nz = texture2D(uNoise, tuv*.31+vObj.yy*.07); float fine = texture2D(uNoise, tuv*1.7).r;
+      gWear = nz.r; gEm = 1.; gRough = vMat.y; float pt=vMat.w;
+      diffuseColor.rgb *= vTint.rgb;
+      if(vMat.z<.01){ diffuseColor.rgb *= .86+.26*gWear; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(.52,.47,.42), smoothstep(.56,.74,fine*.55+nz.g*.5)*.5*(1.-smoothstep(.0,2.2,vWp.y)*.6));
+        diffuseColor.rgb *= mix(.66,1.,smoothstep(0.,.55,vWp.y)); gRough=clamp(gRough+(fine-.5)*.28,.08,1.); }
+      if(pt>.5&&pt<1.5){ float k=dot(vObj,vec3(1.,1.,1.))*4.4; float w=fwidth(k); float s1=smoothstep(-w,w,abs(fract(k)-.5)-.25); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018),s1); }
+      else if(pt>1.5&&pt<2.5){ float k=vObj.y*17.; float s1=smoothstep(.1,.35,abs(fract(k)-.5)); diffuseColor.rgb*=mix(.16,1.1,s1); }
+      else if(pt>2.5&&pt<3.5){ float k=(vObj.x+vObj.z)*3.2; float s1=abs(fract(k)-.5)*2.; diffuseColor.rgb*=mix(.74,1.06,smoothstep(.1,.5,s1)); }
+      else if(pt>3.5&&pt<4.5&&an.y>.6){ vec2 g=fract(vObj.xz*7.)-.5; float r=length(g); float s1=smoothstep(.34,.26,r); diffuseColor.rgb=mix(vec3(.035),diffuseColor.rgb*(1.25-r*1.3),s1); }
+      else if(pt>4.5){ vec2 g=tuv*22.; float bar=step(.45,fract(g.y))*step(fract(floor(g.y)*.37+floor(uTime*.7)*.13),.9-fract(g.x*.21)); diffuseColor.rgb*=.12+.9*bar; }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.x;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vMat.z * vTint.w;');
+  };
+  return m;
+}
+const machineMat = makeMat();
+const ghostMat = c => new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: .55, roughness: .6, metalness: 0, depthWrite: true, emissive: c, emissiveIntensity: .25 });
+const ghostOK = ghostMat('#3fae7c'), ghostNo = ghostMat('#d63a24');
+
+/* growable instanced batch, refilled as needed */
+class Batch {
+  constructor(geo, mat, cap = 16, { cast = true, recv = true, tint = true } = {}) { this.geo = geo; this.mat = mat; this.o = { cast, recv, tint }; this.n = 0; this.alloc(cap); }
+  alloc(cap) {
+    const old = this.mesh, g = new THREE.BufferGeometry(); for (const k in this.geo.attributes) g.setAttribute(k, this.geo.attributes[k]); g.setIndex(this.geo.index);
+    this.tint = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.tint.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iTint', this.tint);
+    const m = new THREE.InstancedMesh(g, this.mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = this.o.cast; m.receiveShadow = this.o.recv; m.count = 0;
+    if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); this.tint.array.set(this.oldTint); m.renderOrder = old.renderOrder; scene.remove(old); old.dispose(); }
+    this.oldTint = this.tint.array; this.mesh = m; this.cap = cap; scene.add(m);
+  }
+  begin() { this.n = 0; }
+  push(mat, r = 1, g = 1, b = 1, w = 1) { if (this.n >= this.cap) this.alloc(this.cap * 2); mat.toArray(this.mesh.instanceMatrix.array, this.n * 16); const a = this.tint.array, k = this.n * 4; a[k] = r; a[k + 1] = g; a[k + 2] = b; a[k + 3] = w; this.n++; }
+  end() { const m = this.mesh; m.count = this.n; m.visible = this.n > 0; if (this.n) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, this.n * 16); m.instanceMatrix.needsUpdate = true; this.tint.clearUpdateRanges(); this.tint.addUpdateRange(0, this.n * 4); this.tint.needsUpdate = true; } }
+}
+const dynB = {}, statB = {};
+const NOCAST = new Set(['lamp', 'beam', 'melt', 'stream', 'exitArrow', 'furMouth', 'srcBand', 'wire', 'dokPit', 'dokDoor', 'splitTop']);
+const getB = (set, name) => set[name] || (set[name] = new Batch(PART[name], machineMat, 16, { cast: !NOCAST.has(name), recv: name !== 'lamp' }));
+
+/* moving belt surface */
+const beltMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .82, metalness: 0 });
+beltMat.onBeforeCompile = s => {
+  Object.assign(s.uniforms, { uNoise: U.noise, uArrow: U.arrows });
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iTint; attribute vec2 path; varying vec2 vP; varying vec4 vT; varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=path; vT=iTint; vWp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uNoise; uniform float uArrow; varying vec2 vP; varying vec4 vT; varying vec3 vWp;').replace('#include <color_fragment>', `#include <color_fragment>
+    float u=vP.x-vT.w; float k=fract(u*5.); float fw=fwidth(vP.x*5.); float rib=1.-smoothstep(.06,.06+fw+.04,abs(k-.5)); rib*=clamp(1.4-fw*2.,0.,1.);
+    vec3 c=mix(vec3(.034,.036,.037),vec3(.088,.09,.09),rib*.8);
+    float e=abs(vP.y-.5); float ch=fract(u+.0)-.5+e*.62; float fa=fwidth(vP.x); float arrow=(1.-smoothstep(.045,.045+fa+.015,abs(ch-.1)))*step(e,.27);
+    c=mix(c,vec3(.86,.78,.6),arrow*uArrow); c*=.75+.5*texture2D(uNoise,vWp.xz*.4).r; c*=mix(1.,.55,smoothstep(.4,.5,e)); diffuseColor.rgb=c*vT.rgb;`);
+};
+function surf(kind) {
+  const P = [], N = [], Q = [], I = [], n = kind ? 12 : 1, y = .502;
+  for (let i = 0; i <= n; i++) for (const v of [0, 1]) {
+    const u = i / n; if (!kind) P.push(u - .5, y, v * .8 - .4); else { const s = kind, a = s < 0 ? PI - u * PI / 2 : PI + u * PI / 2, r = lerp(.1, .9, v); P.push(.5 + Math.cos(a) * r, y, s * .5 + Math.sin(a) * r); }
+    N.push(0, 1, 0); Q.push(u, v);
+  }
+  for (let i = 0; i < n; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); if (kind) I.push(a, a + 2, a + 1, a + 2, a + 3, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('path', new THREE.Float32BufferAttribute(Q, 2)); g.setIndex(I); return g;
+}
+const surfB = { S: new Batch(surf(0), beltMat, 128, { cast: false }), L: new Batch(surf(-1), beltMat, 64, { cast: false }), R: new Batch(surf(1), beltMat, 64, { cast: false }) };
+
+/* soft contact shadow and light pools */
+const softTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.filter = 'blur(9px)'; g.fillStyle = '#fff'; g.fillRect(20, 20, 88, 88); const t = new THREE.CanvasTexture(c); return t; })();
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.35, 'rgba(255,255,255,.42)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const flat = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2);
+function decalMat(tex, blending) {
+  const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: true });
+  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iTint; varying vec4 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=iTint;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vT;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb=vT.rgb; diffuseColor.a*=vT.w;'); };
+  return m;
+}
+const blobB = new Batch(flat, decalMat(softTex, THREE.NormalBlending), 128, { cast: false, recv: false }); blobB.mesh.renderOrder = 1;
+const glowB = new Batch(flat, decalMat(glowTex, THREE.AdditiveBlending), 32, { cast: false, recv: false }); glowB.mesh.renderOrder = 2;
+const cellMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+cellMat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iTint; varying vec4 vT; varying vec2 vUv2;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=iTint; vUv2=position.xz+.5;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vT; varying vec2 vUv2;').replace('#include <map_fragment>', 'diffuseColor.rgb=vT.rgb; diffuseColor.a=vT.w;'); };
+const cellB = new Batch(flat, cellMat, 128, { cast: false, recv: false }); cellB.mesh.renderOrder = 3;
+
+/* ── particles, light pools ── */
+const fx = {
+  dt: 0, N: 900, i: 0, pools: [],
+  init() {
+    const n = this.N; this.P = new Float32Array(n * 3); this.V = new Float32Array(n * 3); this.C = new Float32Array(n * 4); this.S = new Float32Array(n); this.L = new Float32Array(n); this.D = new Float32Array(n); this.K = new Uint8Array(n);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('col', new THREE.BufferAttribute(this.C, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('size', new THREE.BufferAttribute(this.S, 1).setUsage(THREE.DynamicDrawUsage));
+    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { h: { value: 1000 }, map: { value: glowTex } },
+      vertexShader: 'attribute vec4 col; attribute float size; varying vec4 vC; uniform float h; void main(){ vC=col; vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=clamp(size*h/-p.z,0.,220.); }',
+      fragmentShader: 'varying vec4 vC; uniform sampler2D map; void main(){ float a=texture2D(map,gl_PointCoord).a; if(a*max(vC.a,vC.r)<.004) discard; gl_FragColor=vec4(vC.rgb*a,vC.a*a); }' });
+    this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = 10; scene.add(this.pts);
+  },
+  at(e, x, z) { const [a, b] = rotOff(x, z, e.dir); return [e.cx + a, e.cz + b]; },
+  add(x, y, z, vx, vy, vz, life, k, s) { const i = this.i = (this.i + 1) % this.N; this.P.set([x, y, z], i * 3); this.V.set([vx, vy, vz], i * 3); this.L[i] = this.D[i] = life; this.K[i] = k; this.S[i] = s; },
+  spark(e, x, y, z, n, sp) { if (!this.dt) return; if (n < 1) n = Math.random() < n * this.dt * 60 ? 1 : 0; const [X, Z] = this.at(e, x, z); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = sp * (.4 + Math.random() * .8); this.add(X, y, Z, Math.cos(a) * v, .8 + Math.random() * sp * .8, Math.sin(a) * v, .25 + Math.random() * .4, 1, .05 + Math.random() * .04); } },
+  smoke(e, x, y, z, s, up) { if (!this.dt) return; const [X, Z] = this.at(e, x, z); this.add(X + (Math.random() - .5) * .1, y, Z + (Math.random() - .5) * .1, (Math.random() - .3) * .25, up * (.7 + Math.random() * .5), (Math.random() - .5) * .2, 1.6 + Math.random(), 2, s); },
+  glow(e, x, y, z, size, k, r = 1, g = .36, b = .08) { const [X, Z] = this.at(e, x, z); this.pools.push([X, .02 + y, Z, size, r * k, g * k, b * k]); },
+  step(dt) {
+    const { P, V, L, D, C, K, S } = this;
+    for (let i = 0; i < this.N; i++) {
+      if (L[i] <= 0) { C[i * 4] = C[i * 4 + 1] = C[i * 4 + 2] = C[i * 4 + 3] = 0; continue; }
+      L[i] -= dt; const k = i * 3, a = Math.max(0, L[i] / D[i]);
+      if (K[i] === 1) { V[k + 1] -= 7 * dt; if (P[k + 1] < .06 && V[k + 1] < 0) { V[k + 1] *= -.35; V[k] *= .6; V[k + 2] *= .6; } C[i * 4] = 7 * a; C[i * 4 + 1] = 3.4 * a * a; C[i * 4 + 2] = .8 * a * a; C[i * 4 + 3] = 0; }
+      else { V[k] *= 1 - .4 * dt; S[i] += dt * .55; const al = .16 * a * Math.min(1, (1 - a) * 5), l = lerp(.82, .3, U.night.value); C[i * 4] = l * al; C[i * 4 + 1] = l * al; C[i * 4 + 2] = l * .97 * al; C[i * 4 + 3] = al; }
+      P[k] += V[k] * dt; P[k + 1] += V[k + 1] * dt; P[k + 2] += V[k + 2] * dt;
+    }
+    const g = this.pts.geometry; g.attributes.position.needsUpdate = g.attributes.col.needsUpdate = g.attributes.size.needsUpdate = true;
+  }
+};
+fx.init();
+
+/* ── synthesised sound, off until asked for ── */
+const sfx = {
+  on: false, ctx: null, last: 0,
+  toggle() { this.on = !this.on; if (this.on && !this.ctx) { const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.out = c.createGain(); this.out.gain.value = .5; this.out.connect(c.destination); const b = this.nb = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 150; const g = c.createGain(); g.gain.value = .22; s.connect(f).connect(g).connect(this.out); s.start(); } if (this.ctx) this.on ? this.ctx.resume() : this.ctx.suspend(); return this.on; },
+  vol(e) { const d = camera.position.distanceTo(_v.set(e.cx, 0, e.cz)); return clamp(26 / d, .05, 1); },
+  tone(f0, f1, len, v, type = 'sine') { if (!this.on) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(this.out); o.start(); o.stop(t + len); },
+  thump(e) { if (!this.on || this.ctx.currentTime - this.last < .06) return; this.last = this.ctx.currentTime; const v = this.vol(e); this.tone(120, 38, .24, .7 * v); const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.nb; g.gain.setValueAtTime(.18 * v, this.last); g.gain.exponentialRampToValueAtTime(.001, this.last + .16); s.connect(g).connect(this.out); s.start(0, Math.random() * .5, .2); },
+  click(ok = true) { ok ? this.tone(420, 260, .07, .25, 'triangle') : this.tone(150, 110, .14, .3, 'square'); },
+  chime() { this.tone(523, 523, .35, .16); setTimeout(() => this.tone(784, 784, .5, .14), 110); }
+};
+
+/* ── light ── */
+const sun = new THREE.DirectionalLight('#fff0d6', 3); sun.castShadow = true; sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight('#dfe8ea', '#8b7a62', .6); scene.add(hemi);
+const bays = []; for (let i = 0; i < 4; i++) { const p = new THREE.PointLight('#ffd49a', 0, 30, 1.6); scene.add(p); bays.push(p); }
+scene.environment = (() => {
+  const s = new THREE.Scene(), bx = (c, k, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
+  bx('#a59d8c', .55, 40, 18, 40, 0, 8, 0); bx('#6f675a', .5, 40, .2, 40, 0, -1, 0); for (let i = -2; i <= 2; i++) bx('#eef3f3', 5.5, 2.2, .1, 34, i * 7, 16.5, 0); bx('#fff3dc', 3, .1, 6, 30, -19.5, 9, 0); bx('#dfe9ec', 2, 30, 4, .1, 0, 10, 19.5);
+  const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, .02).texture; p.dispose(); return t;
+})();
+const BG = [new THREE.Color('#b9b1a0'), new THREE.Color('#11171a')]; scene.background = new THREE.Color();
+
+/* ── hall ── */
+const floorMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .6, metalness: 0 });
+floorMat.onBeforeCompile = s => {
+  Object.assign(s.uniforms, { uNoise: U.noise, uGrid: U.grid, uHall: U.hall });
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.)).xyz;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+    uniform sampler2D uNoise; uniform float uGrid; uniform vec2 uHall; varying vec3 vWp; float gR;
+    float ln(vec2 p,float w){ vec2 f=fwidth(p); vec2 a=abs(fract(p-.5)-.5); vec2 q=1.-smoothstep(vec2(w),vec2(w)+f,a); q*=clamp(w*2./max(f,vec2(1e-5)),.0,1.)*.5+.5; return max(q.x,q.y); }
+    float box(vec2 p, vec2 a, vec2 b){ vec2 q=max(a-p,p-b); return max(q.x,q.y); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+    vec2 w=vWp.xz; float a=texture2D(uNoise,w*.017).r, b=texture2D(uNoise,w*.09+.3).r, c=texture2D(uNoise,w*.61).r, g=texture2D(uNoise,w*.045+.7).g;
+    vec3 col=mix(vec3(.135,.128,.115),vec3(.25,.238,.212),a*.35+b*.35+c*.3); col*=.82+.34*c; col*=mix(1.,.8,smoothstep(.5,.74,g*.6+b*.45)); gR=.34+.34*b+.12*c;
+    float joint=ln(w/6.,.0035); col*=1.-joint*.55;
+    float d=box(w,vec2(0.),uHall); float fw=fwidth(d); float worn=smoothstep(.26,.42,c*.6+b*.5);
+    float lineY=1.-smoothstep(.07,.07+fw,abs(d-.28)); col=mix(col,vec3(.78,.52,.05),lineY*.92*worn);
+    col=mix(col,mix(col,vec3(.12,.2,.17),.55),smoothstep(.36,.36+fw,d)*.85);
+    float gr=ln(w,.014)*step(d,0.); float gm=ln(w/4.,.006)*step(d,0.); col=mix(col,vec3(.9,.86,.74),clamp(gr*.30+gm*.35,0.,.6)*uGrid);
+    diffuseColor.rgb=col;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;');
+};
+const single = (g, parent, o = {}) => { const q = g.build ? g.build() : g, m = new THREE.InstancedMesh(q, machineMat, 1); q.setAttribute('iTint', new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1, o.glow ?? 1]), 4)); m.setMatrixAt(0, new THREE.Matrix4()); m.castShadow = o.cast !== false; m.receiveShadow = true; m.frustumCulled = false; parent.add(m); return m; };
+function textDecal(txt, w, h, col = '#c8961a', font = '700 150px Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif') {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'); g.fillStyle = col; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 512, c.height / 2, 1000);
+  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { g.globalAlpha = Math.random() * .5; g.fillRect(Math.random() * 1024, Math.random() * c.height, Math.random() * 7, Math.random() * 3); }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; return m;
+}
+let hall = null, walls = [];
+function buildHall(w, h) {
+  if (hall) { scene.remove(hall); hall.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  hall = new THREE.Group(); walls = []; scene.add(hall); U.hall.value.set(w, h); const m = 2.6, W = w + 2 * m, H = h + 2 * m, cx = w / 2, cz = h / 2;
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-PI / 2), floorMat); fl.position.set(cx, 0, cz); fl.receiveShadow = true; hall.add(fl);
+  const sl = new Geo(); sl.box('ivory2', W + .7, .9, H + .7, cx, -.93, cz, { b: .06 }); sl.box('green2', W + .74, .16, H + .74, cx, -.4, cz, { b: .03 }); single(sl, hall);
+  /* four walls, built facing inward along +Z of their own frame; the ones nearest the camera sink away */
+  const mk = (len, x, z, ry, nx, nz, named) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; hall.add(g); const b = new Geo(), L = len / 2, HT = 5.4;
+    b.box('green', len + .3, 1.15, .2, 0, 0, -.1, { b: .02 }); b.box('hazard', len + .3, .1, .22, 0, 1.15, -.1, { b: .01 }); b.box('ribbed', len + .3, 1.35, .16, 0, 1.25, -.1, { b: .01 }); b.box('ribbed', len + .3, .8, .16, 0, 4.4, -.1, { b: .01 }); b.box('green', len + .4, .22, .34, 0, 5.2, -.1, { b: .03 }); b.box('green', len + .3, .1, .26, 0, 2.58, -.08, { b: .02 }); b.box('green', len + .3, .1, .26, 0, 4.32, -.08, { b: .02 });
+    const nC = Math.round(len / 5.3), st = len / nC; for (let i = 0; i <= nC; i++) { const q = -L + i * st; b.box('green', .34, HT, .1, q, 0, .16, { b: .02 }); b.box('green', .34, HT, .1, q, 0, -.12, { b: .02 }); b.box('green', .1, HT, .3, q, 0, .02, { b: .02 }); b.box('dark', .5, .06, .5, q, 0, .06); }
+    for (let i = 0; i < nC * 4; i++) b.box('green', .05, 1.7, .08, -L + (i + .5) * st / 4, 2.62, -.08, { b: .01 });
+    b.tube('orange', [[-L, 1.85, .14], [L, 1.85, .14]], .07, 2); b.tube('steel', [[-L, 2.12, .14], [L, 2.12, .14]], .05, 2); b.tube('grey', [[-L, 4.75, .2], [L, 4.75, .2]], .16, 2);
+    /* wall furniture */
+    let q = -L + 2; let k = 0; const sd = Math.round(x * 3 + z); while (q < L - 2.4) { const kind = (k++ * 7 + sd) % 6;
+      if (kind === 0) { for (let i = 0; i < 3; i++) { b.box('ivory', .62, 1.7, .5, q + i * .66, 0, .45, { b: .03 }); b.box('grille', .36, .2, .01, q + i * .66, 1.36, .705, { b: .002 }); b.box('dark', .03, .2, .03, q + .2 + i * .66, .8, .71, { b: .005 }); } q += 3.6; }
+      else if (kind === 1) { for (const [a, c2] of [[0, 'blue'], [.62, 'blue'], [.3, 'red']]) { b.cyl(c2, .28, .82, q + a, 0, .5 + (a === .3 ? .52 : 0), { seg: 20, b: .03 }); b.torus(c2, .285, .018, q + a, .3, .5 + (a === .3 ? .52 : 0), { rx: PI / 2 }); b.torus(c2, .285, .018, q + a, .56, .5 + (a === .3 ? .52 : 0), { rx: PI / 2 }); } q += 2.8; }
+      else if (kind === 2) { for (let j = 0; j < 4; j++) { b.box('card', 1.2, .05, 1, q, j * .16 + .1, .8, { b: .008, ry: j * .03 }); for (const o of [-.5, 0, .5]) b.box('card2', .1, .1, .96, q + o, j * .16, .8, { b: .008 }); } q += 3.2; }
+      else if (kind === 3) { b.box('grey', 1.1, 1.9, .42, q, .1, .4, { b: .03 }); b.box('grille', .8, .5, .01, q, .3, .615, { b: .002 }); b.box('screen', .4, .26, .015, q - .2, 1.35, .615, { b: .003 }); b.box('yellow', .2, .2, .012, q + .3, 1.4, .614, { b: .002 }); b.tube('dark', [[q, 2, .4], [q, 3, .2], [q, 4.7, .2]], .05); q += 2.8; }
+      else if (kind === 4) { b.box('red', .32, .7, .2, q, .7, .3, { b: .04 }); b.box('white', .5, .5, .02, q, 1.6, .02, { b: .004 }); q += 1.9; }
+      else { for (let j = 0; j < 2; j++) for (let i = 0; i < 2 - j; i++) b.box(i ? 'card2' : 'card', .8, .6, .7, q + i * .86 + j * .4, j * .61, .7, { b: .02, ry: .05 * i }); q += 3; }
+    }
+    const body = single(b, g); const gl = new Geo(); gl.box(['#dfeaf0', 0, .15, 1], len, 1.7, .03, 0, 2.62, -.14, { b: .004 }); const win = single(gl, g, { cast: false }); win.userData.win = 1;
+    const lb = new Geo(); for (let i = 0; i < nC; i++) { const q = -L + (i + .5) * st; lb.box(['#ffd9a0', 0, .4, 1], .7, .08, .2, q, 4.98, .3, { b: .01 }); } const lamps = single(lb, g, { cast: false, glow: 0 });
+    if (named) { const s = textDecal(named, 9, 1.0, '#2b5448', '700 86px Bahnschrift, "DIN Alternate", "Arial Narrow", sans-serif'); s.position.set(0, 3.42, .02); const pl = new Geo(); pl.box('ivory', 9.4, 1.15, .06, 0, 2.86, .235, { b: .01 }); single(pl, g); s.position.z = .272; g.add(s); }
+    walls.push({ g, nx, nz, x, z, win, lamps, k: 1 });
+  };
+  mk(W, cx, -m, 0, 0, 1, 'LINEWORK  DRIVE UNIT PLANT'); mk(H, -m, cz, PI / 2, 1, 0); mk(W, cx, h + m, PI, 0, -1); mk(H, w + m, cz, -PI / 2, -1, 0);
+  const lab = (s, x, z, wd, ry = 0) => { const t = textDecal(s, wd, wd * .16); t.rotation.set(-PI / 2, 0, ry); t.position.set(x, .012, z); hall.add(t); };
+  lab('GOODS OUT', 7, h + 1.5, 7); lab('KEEP WALKWAY CLEAR', cx, h + 1.5, 9); lab('RAW MATERIALS', w - 7, h + 1.5, 7); lab('BAY 7', w + 1.55, cz, 6, PI / 2);
+  /* roof glazing bars exist only as shadow casters: they rake light across the floor */
+  const rb = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), rb, 40); let n = 0; for (let x = -4; x < w + 8; x += 7.5) if (n < 40) bars.setMatrixAt(n++, T(x, 13, cz, 0, 0, 0, .5, .3, H + 24)); for (let z = -8; z < h + 24; z += 11) if (n < 40) bars.setMatrixAt(n++, T(cx, 13, z, 0, 0, 0, W + 24, .3, .45)); bars.count = n; bars.castShadow = true; bars.isLine = true; /* skipped by the occlusion pass */ bars.frustumCulled = false; hall.add(bars);
+  const R = Math.hypot(W, H) / 2 + 2; sun.target.position.set(cx, 0, cz); sun.position.set(cx - 30, 42, cz + 27); const c = sun.shadow.camera; c.left = -R; c.right = R; c.top = R * .86; c.bottom = -R * .86; c.near = 5; c.far = 130; c.updateProjectionMatrix(); sun.shadow.needsUpdate = true;
+  bays.forEach((p, i) => p.position.set(w * (i & 1 ? .74 : .26), 7.5, h * (i & 2 ? .74 : .26)));
+}
+let night = 0, nightT = 0;
+function applyLight(dt) {
+  night += (nightT - night) * Math.min(1, dt * 2.2); if (Math.abs(nightT - night) < .002) night = nightT; const n = night; U.night.value = n;
+  sun.intensity = lerp(4.6, 1.0, n); sun.color.set('#fff0d6').lerp(new THREE.Color('#8fb0d8'), n); hemi.intensity = lerp(.5, .22, n); hemi.color.set('#dfe8ea').lerp(new THREE.Color('#5a7690'), n); scene.environmentIntensity = lerp(.6, .16, n);
+  bays.forEach(p => p.intensity = 80 * n); scene.background.copy(BG[0]).lerp(BG[1], n);
+  for (const w of walls) { const a = w.win.geometry.attributes.iTint; a.setXYZW(0, lerp(1, .12, n), lerp(1, .2, n), lerp(1, .32, n), lerp(1.0, .35, n)); a.needsUpdate = true; const b = w.lamps.geometry.attributes.iTint; b.setW(0, lerp(.4, 5, n)); b.needsUpdate = true; }
+}
+function stepWalls(dt) { for (const w of walls) { const vis = (camera.position.x - w.x) * w.nx + (camera.position.z - w.z) * w.nz > 0 ? 1 : 0; w.k += (vis - w.k) * Math.min(1, dt * 7); w.g.scale.y = Math.max(.001, w.k); w.g.visible = w.k > .02; } }
+
+/* ── composer and quality ── */
+const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera));
+const gtao = new GTAOPass(scene, camera, 4, 4); gtao.blendIntensity = .85; gtao.updateGtaoMaterial({ radius: .55, distanceExponent: 1.4, thickness: 1.2, scale: 1.25, samples: 12, screenSpaceRadius: false }); gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .3, .45, 1.15); composer.addPass(gtao); composer.addPass(bloom); composer.addPass(new OutputPass());
+const QUAL = [{ name: 'Low', pr: .85, sh: 1536, ao: 0, bl: 0 }, { name: 'Medium', pr: 1, sh: 2048, ao: 0, bl: 1 }, { name: 'High', pr: 1.5, sh: 4096, ao: 0, bl: 1 }, { name: 'Ultra', pr: 2, sh: 4096, ao: 1, bl: 1 }];
+let qual = 3, qualAuto = true;
+function setQual(i) { qual = i; const q = QUAL[i]; gtao.enabled = !!q.ao; bloom.enabled = !!q.bl; if (sun.shadow.mapSize.x !== q.sh) { sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } resize(); }
+function resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, QUAL[qual].pr); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); fx.mat.uniforms.h.value = h * pr / (2 * Math.tan(camera.fov * PI / 360)); }
+addEventListener('resize', resize);
+
+/* ── scene drawing ── */
+const entMat = e => e.M || (e.M = new THREE.Matrix4().compose(new THREE.Vector3(e.cx, 0, e.cz), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -e.dir * PI / 2), new THREE.Vector3(1, 1, 1)));
+/* which sides feed this belt, and does it curve? */
+function beltShape(w, e) {
+  const f = [0, 0, 0, 0];
+  for (let m = 0; m < 4; m++) {
+    if (m === opp(e.dir)) continue; const x = e.x - DX[m], z = e.z - DZ[m], n = w.at(x, z); if (!n) continue;
+    if (n.kind === 'track') { if (n.type === 'belt' || n.type === 'scanner' ? n.dir === m : n.type === 'junction' ? true : m !== opp(n.dir)) f[m] = n.type === 'junction' && m !== e.dir ? 0 : 1; }
+    else { const o = n.ports.out; if (o && o.x === x && o.z === z && o.m === m) f[m] = 1; }
+  }
+  const back = f[e.dir], fromL = f[rightOf(e.dir)], fromR = f[leftOf(e.dir)];  // moving “right” means it came in over the left rail
+  const nx = e.x + DX[e.dir], nz = e.z + DZ[e.dir], open = w.opens(w.at(nx, nz), e.dir, nx, nz);
+  return { curve: !back && fromL && !fromR ? 'L' : !back && fromR && !fromL ? 'R' : 0, L: fromL, R: fromR, end: !open };
+}
+let drawnTopo = -1, beltList = [];
+function drawStatic(w) {
+  for (const k in statB) statB[k].begin(); blobB.begin(); for (const k in surfB) surfB[k].begin(); beltList = [];
+  let M0; const put = (p, m) => getB(statB, p).push(M0.clone().multiply(m));
+  for (const e of w.ents) {
+    M0 = entMat(e);
+    if (e.type === 'belt' || e.type === 'scanner') {
+      const s = e.type === 'belt' ? beltShape(w, e) : { curve: 0, L: 1, R: 1 };
+      if (s.curve) put('curve' + s.curve, T()); else { put('beltBase', T()); if (!s.L) put('railL', T()); if (!s.R) put('railR', T()); if (s.end && e.type === 'belt') put('beltEnd', T()); }
+      const B = surfB[s.curve || 'S']; beltList.push([B, B.n, e]); B.push(M0, 1, 1, 1, e.phase % 1);
+    }
+    const MD = MODEL[e.type]; if (MD.stat) MD.stat(e, put);
+    const g = e.kind === 'track' ? 1.35 : e.kind === 'arm' ? 1.5 : 0, sx = g || e.fw * 1.22 + .3, sz = g || e.fd * 1.22 + .3; blobB.push(T(e.cx + .06, .006, e.cz + .02, 0, 0, 0, sx, 1, sz), .03, .028, .024, e.kind === 'track' ? .5 : .72);
+  }
+  for (const k in statB) statB[k].end(); blobB.end(); for (const k in surfB) surfB[k].end(); drawnTopo = w.topo;
+}
+const _p3 = [0, 0, 0], MW = new THREE.Matrix4();
+let overlay = false;
+function drawWorld(w, t, dt) {
+  if (drawnTopo !== w.topo) drawStatic(w);
+  for (const [B, i, e] of beltList) { B.tint.array[i * 4 + 3] = e.phase % 1; } for (const k in surfB) if (surfB[k].n) { surfB[k].tint.clearUpdateRanges(); surfB[k].tint.needsUpdate = true; }
+  for (const k in dynB) dynB[k].begin(); fx.pools.length = 0; let M0;
+  const put = (p, m, r, g, b, w2) => getB(dynB, p).push(MW.multiplyMatrices(M0, m), r, g, b, w2);
+  const I0 = new THREE.Matrix4(), putW = (p, m, r, g, b, w2) => getB(dynB, p).push(m, r, g, b, w2);
+  for (const e of w.ents) {
+    M0 = entMat(e); const MD = MODEL[e.type]; if (MD.dyn) MD.dyn(e, t, put);
+    if (e.kind === 'track') for (let L = e.lanes ? 0 : 2; L < 3; L++) for (const it of (L === 2 ? e.items : e.lanes[L])) {
+      trackPos(e, it, _p3); putItem(putW, it, _p3[0], .505, _p3[1], _p3[2] + (it.type === 'carton' || it.type === 'drive' ? 0 : ((it.id * 37 % 11) - 5) * .02));
+      if (it.scan === 2) putW('tagBad', T(_p3[0], .505 + ITEM_H[it.type] + .16 + Math.sin(t * 5 + it.id) * .02, _p3[1], t * 2));
+      if (it.heat > .3) fx.pools.push([_p3[0], .03, _p3[1], 1.5, .5 * it.heat, .16 * it.heat, .03 * it.heat]);
+    }
+  }
+  for (const k in dynB) dynB[k].end();
+  glowB.begin(); const gk = lerp(.42, 1, night); for (const p of fx.pools) glowB.push(T(p[0], p[1], p[2], 0, 0, 0, p[3], 1, p[3]), p[4], p[5], p[6], gk); glowB.end();
+  fx.step(dt);
+}
+
+/* a stand-alone copy of a machine for thumbnails and placement ghosts */
+function buildProto(type, mat, cfg) {
+  const w = new World(12, 12), D = DEF[type], e = w.place(type, 3, 3, 0, cfg); e.fake = true; e.seed = 0; e.status = 'work'; if (e.kind === 'source') e.stock = 48;
+  if (e.kind === 'store') for (let i = 0; i < 17; i++) e.inv.push(fakeItem(i % 3 ? 'carton' : 'drive')); if (e.kind === 'dock') for (let i = 0; i < 6; i++) e.pallet.push(fakeItem('carton'));
+  if (type === 'packager') { e.job = { r: 'pack', items: [fakeItem('drive')] }; e.prog = .9; } if (type === 'arm') { e.yaw = .22; e.ph = 2; }
+  const G = new THREE.Group(), put = (p, m, r = 1, g = 1, b = 1, k = 1) => { let me; if (mat) { me = new THREE.Mesh(PART[p], mat); me.matrixAutoUpdate = false; me.matrix.copy(m); } else { const q = new THREE.BufferGeometry(); for (const a in PART[p].attributes) q.setAttribute(a, PART[p].attributes[a]); q.setIndex(PART[p].index); q.setAttribute('iTint', new THREE.InstancedBufferAttribute(new Float32Array([r, g, b, k]), 4)); me = new THREE.InstancedMesh(q, machineMat, 1); me.setMatrixAt(0, m); me.frustumCulled = false; } me.castShadow = !mat; G.add(me); };
+  if (type === 'belt' || type === 'scanner') { put('beltBase', T()); if (type === 'belt') { put('railL', T()); put('railR', T()); } if (!mat) { const q = surf(0); q.setAttribute('iTint', new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1, 0]), 4)); const me = new THREE.InstancedMesh(q, beltMat, 1); me.setMatrixAt(0, T()); me.frustumCulled = false; G.add(me); } }
+  if (type === 'junction' && mat) { }
+  const MD = MODEL[type]; if (MD.stat) MD.stat(e, put); if (MD.dyn) MD.dyn(e, 0, put);
+  return G;
+}
+/* catalogue pictures rendered once from the real models */
+function makeThumbs(jobs, size = 144) {
+  const out = {}, s = new THREE.Scene(); s.environment = scene.environment; s.environmentIntensity = .75; const l = new THREE.DirectionalLight('#fff2dc', 3.2); l.position.set(-3, 7, 6); s.add(l, new THREE.HemisphereLight('#ffffff', '#b8a988', .7));
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50), rtt = new THREE.WebGLRenderTarget(size, size, { samples: 4, colorSpace: THREE.SRGBColorSpace }), px = new Uint8Array(size * size * 4), old = renderer.toneMapping;
+  renderer.setClearColor(0, 0);
+  for (const [key, obj, r, y] of jobs) {
+    s.add(obj); cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.position.set(5, 4.6 + y, 5); cam.lookAt(0, y, 0); cam.updateProjectionMatrix(); renderer.setRenderTarget(rtt); renderer.clear(); renderer.render(s, cam); renderer.readRenderTargetPixels(rtt, 0, 0, size, size, px); s.remove(obj);
+    const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), im = g.createImageData(size, size); for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const a = ((size - 1 - j) * size + i) * 4, b = (j * size + i) * 4, al = px[a + 3]; for (let q = 0; q < 3; q++) { const v = px[a + q] / 255; im.data[b + q] = Math.pow(Math.min(1, v * 1.0), rtt.texture.colorSpace === THREE.SRGBColorSpace ? 1 : 1 / 2.2) * 255; } im.data[b + 3] = al; } g.putImageData(im, 0, 0); out[key] = c.toDataURL();
+  }
+  renderer.setRenderTarget(null); rtt.dispose(); return out;
+}
+/* ════════════════════════════════════════════════════════════════════
+   APPLICATION — camera, construction tools, inspector, statistics
+   ════════════════════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+const cr = v => (v < 0 ? '−' : '') + '₵' + Math.abs(Math.round(v)).toLocaleString('en-US');
+part('flowArrow', b => { const g = new THREE.ConeGeometry(.2, .3, 3).rotateX(PI / 2).rotateY(PI / 2).scale(1, .12, 1); b.geo(['#ffffff', 0, .6, 1], g, T(0, 0, 0)); });
+var world = new World(48, 32);
+let simSpeed = 1, lastSpeed = 1, simT = 0, tool = 'select', bType = null, bDir = 0, bCfg = null, sel = null, hover = null, blue = null, ghost = null, ghostKey = '', follow = false, tour = false;
+let drag = null, moving = null, undoS = [];
+const HGT = { source: 2.6, furnace: 2.6, press: 3.1, winder: 2.6, moulder: 2.8, assembler: 1.2, packager: 1.8, storage: 2.8, dock: 1.6, recycler: .9, generator: 1.8 };
+
+function toast(msg, bad) { const d = document.createElement('div'); d.textContent = msg; if (bad) { d.className = 'bad'; sfx.click(false); } $('toast').append(d); setTimeout(() => d.remove(), 2600); while ($('toast').children.length > 3) $('toast').firstChild.remove(); }
+
+/* ── camera ── */
+function isoView(fit = true) {
+  const w = world.w, h = world.h, t = new THREE.Vector3(w / 2 - .6, 0, h / 2 + 2.4), asp = innerWidth / innerHeight; const d = fit ? (w + h) * Math.max(1.46, 2.5 / Math.max(asp, .5)) : camera.position.distanceTo(orbit.target);
+  flyTo(t, new THREE.Vector3(1, .92, 1).normalize().multiplyScalar(d));
+}
+let fly = null;
+function flyTo(target, offset, now) { const off = offset || camera.position.clone().sub(orbit.target); if (now) { orbit.target.copy(target); camera.position.copy(target).add(off); fly = null; return; } fly = { t: 0, a: orbit.target.clone(), b: target.clone(), oa: camera.position.clone().sub(orbit.target), ob: off.clone() }; }
+const focusOn = e => { const o = camera.position.clone().sub(orbit.target).normalize().multiplyScalar(clamp(camera.position.distanceTo(orbit.target), 22, 34)); flyTo(new THREE.Vector3(e.cx, .8, e.cz), o); };
+const keys = new Set();
+function stepCam(dt) {
+  if (fly) { fly.t = Math.min(1, fly.t + dt / .7); const k = smooth(fly.t); orbit.target.lerpVectors(fly.a, fly.b, k); const s1 = new THREE.Spherical().setFromVector3(fly.oa), s2 = new THREE.Spherical().setFromVector3(fly.ob); s1.radius = lerp(s1.radius, s2.radius, k); s1.phi = lerp(s1.phi, s2.phi, k); s1.theta = angLerp(s1.theta, s2.theta, k); camera.position.copy(orbit.target).add(new THREE.Vector3().setFromSpherical(s1)); if (fly.t >= 1) fly = null; }
+  let mx = 0, mz = 0; if (keys.has('KeyW') || keys.has('ArrowUp')) mz -= 1; if (keys.has('KeyS') || keys.has('ArrowDown')) mz += 1; if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
+  if (mx || mz) { fly = null; stopFollow(); const d = camera.position.distanceTo(orbit.target) * .55 * dt, a = Math.atan2(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z); _v.set((mx * Math.cos(a) + mz * Math.sin(a)) * d, 0, (-mx * Math.sin(a) + mz * Math.cos(a)) * d); orbit.target.add(_v); camera.position.add(_v); }
+  if (follow) { const L = world.locate(world.trackId); if (L) { followAt = L; _v.set(L.x, .7, L.z).sub(orbit.target).multiplyScalar(Math.min(1, dt * 4)); orbit.target.add(_v); camera.position.add(_v); } }
+  const cx = clamp(orbit.target.x, -4, world.w + 4) - orbit.target.x, cz = clamp(orbit.target.z, -4, world.h + 4) - orbit.target.z; orbit.target.x += cx; camera.position.x += cx; orbit.target.z += cz; camera.position.z += cz; camera.position.y -= orbit.target.y - clamp(orbit.target.y, 0, 3); orbit.target.y = clamp(orbit.target.y, 0, 3);
+  orbit.autoRotate = tour; orbit.autoRotateSpeed = .45; orbit.update(dt);
+}
+let followAt = null;
+function startFollow(id) {
+  if (!id) { const c = []; for (const e of world.ents) if (e.items) for (const it of e.items) if (ITEMS[it.type].raw) c.push(it); if (!c.length) return toast('No raw material on the belts to follow yet', true); id = c.sort((a, b) => b.id - a.id)[0].id; }
+  world.trackId = id; follow = true; const L = world.locate(id); if (L) flyTo(new THREE.Vector3(L.x, .7, L.z), new THREE.Vector3(1, .85, 1).normalize().multiplyScalar(17)); $('follow').style.display = 'flex'; syncTools();
+}
+function stopFollow() { if (!follow) return; follow = false; world.trackId = 0; $('follow').style.display = 'none'; syncTools(); }
+$('folX').onclick = stopFollow;
+
+/* ── picking ── */
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ptr = { x: 0, y: 0, over: false }, bx3 = new THREE.Box3();
+function castTo(x, y) { ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera); }
+function groundCell(y = 0) { plane.constant = -y; return ray.ray.intersectPlane(plane, _v) ? { x: Math.floor(_v.x), z: Math.floor(_v.z), fx: _v.x, fz: _v.z } : null; }
+function pickEnt() {
+  let best = null, bd = 1e9; const h = new THREE.Vector3();
+  for (const e of world.ents) { if (e.kind === 'track') continue; bx3.min.set(e.x + .08, 0, e.z + .08); bx3.max.set(e.x + e.fw - .08, HGT[e.type] || 1.4, e.z + e.fd - .08); if (ray.ray.intersectBox(bx3, h)) { const d = h.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = e; } } }
+  const c = groundCell(.5); if (c) { const e = world.at(c.x, c.z); if (isTrack(e) && _v.distanceTo(ray.ray.origin) < bd) best = e; } return best;
+}
+function pickItem() { let best = null, bd = .32; const p = [0, 0, 0], q = new THREE.Vector3(); for (const e of world.ents) if (e.items) for (const it of e.items) { trackPos(e, it, p); const d = ray.ray.distanceToPoint(q.set(p[0], .68, p[1])); if (d < bd) { bd = d; best = it; } } return best; }
+
+/* ── construction ── */
+const costOf = t => world.free ? 0 : DEF[t].cost;
+function commit(adds, rems, silent) {
+  const m0 = world.money, done = [], gone = [];
+  for (const e of rems) if (!e.dead) { gone.push(world.ser(e)); world.remove(e); if (!world.free) world.money += DEF[e.type].cost * .75; }
+  for (const a of adds) { const c = world.canPlace(a.type, a.x, a.z, a.dir); if (!c.ok) continue; const cost = costOf(a.type); if (world.money < cost) { toast('Not enough credits', true); break; } for (const r of c.rep) { gone.push(world.ser(r)); if (!world.free) world.money += DEF[r.type].cost * .75; } if (world.place(a.type, a.x, a.z, a.dir, a.cfg)) { world.money -= cost; done.push(a); } }
+  if (done.length || gone.length) { undoS.push({ add: done, rem: gone, dm: world.money - m0 }); if (undoS.length > 80) undoS.shift(); if (!silent) sfx.click(); } if (sel && sel.dead) select(null); return done.length;
+}
+function undo() { const u = undoS.pop(); if (!u) return toast('Nothing to undo', true); for (const a of u.add) { const e = world.at(a.x, a.z); if (e && e.type === a.type) world.remove(e); } for (const r of u.rem) world.place(r.type, r.x, r.z, r.dir, r.cfg); world.money -= u.dm; if (sel && sel.dead) select(null); sfx.click(); }
+function setTool(t, type, cfg) { tool = t; bType = type || null; bCfg = cfg || null; if (t !== 'build') moving = null; blue = null; drag = null; orbit.enabled = true; orbit.mouseButtons.LEFT = t === 'select' ? THREE.MOUSE.ROTATE : null; if (t !== 'select') select(null); syncDock(); showTip(); canvas.style.cursor = t === 'select' ? '' : 'crosshair'; }
+function origin(type, dir, c) { const [fw, fd] = footprint(type, dir); return { x: Math.round(c.fx - fw / 2), z: Math.round(c.fz - fd / 2) }; }
+/* belt run from press point to cursor: long leg first in the direction the drag began */
+function beltPath(a, b, first) {
+  const out = [], leg = (x0, z0, x1, z1) => { const dx = Math.sign(x1 - x0), dz = Math.sign(z1 - z0), d = dx > 0 ? 0 : dx < 0 ? 2 : dz > 0 ? 1 : 3; let x = x0, z = z0; while (x !== x1 || z !== z1) { out.push({ x, z, dir: d }); x += dx; z += dz; } return d; };
+  if (a.x === b.x && a.z === b.z) return [{ x: a.x, z: a.z, dir: bDir }]; let d;
+  if (first === 'x') { if (a.x !== b.x) d = leg(a.x, a.z, b.x, a.z); if (a.z !== b.z) d = leg(b.x, a.z, b.x, b.z); } else { if (a.z !== b.z) d = leg(a.x, a.z, a.x, b.z); if (a.x !== b.x) d = leg(a.x, b.z, b.x, b.z); }
+  /* let the final cell turn into whatever it already points at */
+  out.push({ x: b.x, z: b.z, dir: d }); return out;
+}
+function rotBlue(B) { const n = B.map(q => { const [fw, fd] = footprint(q.type, q.dir); return { ...q, x: -(q.z + fd), z: q.x, dir: (q.dir + 1) & 3, fw, fd }; }); return norm(n); }
+function norm(B) { const mx = Math.min(...B.map(q => q.x)), mz = Math.min(...B.map(q => q.z)); return B.map(q => ({ type: q.type, cfg: q.cfg, dir: q.dir, x: q.x - mx, z: q.z - mz })); }
+const span = B => { let w = 0, h = 0; for (const q of B) { const [a, b] = footprint(q.type, q.dir); w = Math.max(w, q.x + a); h = Math.max(h, q.z + b); } return [w, h]; };
+const protoC = {};
+function ghostFor(list) {      // list of {type,x,z,dir} relative to the ghost root
+  const key = list.map(q => q.type + q.dir + ',' + q.x + ',' + q.z).join('|'); if (key === ghostKey) return ghost; if (ghost) scene.remove(ghost); ghost = new THREE.Group(); ghostKey = key;
+  for (const q of list.slice(0, 220)) { const p = protoC[q.type] || (protoC[q.type] = buildProto(q.type, ghostOK)); const c = p.clone(); const [fw, fd] = footprint(q.type, q.dir); c.position.set(q.x + fw / 2, 0, q.z + fd / 2); c.rotation.y = -q.dir * PI / 2; ghost.add(c); } ghost.userData.ok = true; scene.add(ghost); return ghost;
+}
+function tintGhost(ok) { if (ghost && ghost.userData.ok !== ok) { ghost.userData.ok = ok; ghost.traverse(o => { if (o.isMesh) o.material = ok ? ghostOK : ghostNo; }); } }
+function hideGhost() { if (ghost) { scene.remove(ghost); ghost = null; ghostKey = ''; } }
+let plan = null;    // what a click would do right now
+function updatePlan() {
+  plan = null; castTo(ptr.x, ptr.y); const c = groundCell(tool === 'build' && bType === 'belt' ? .3 : 0); if (!c || !ptr.over) { hideGhost(); return; }
+  if (tool === 'build') {
+    if (bType === 'belt' && drag) {
+      if (!drag.first && (c.x !== drag.a.x || c.z !== drag.a.z)) drag.first = Math.abs(c.x - drag.a.x) >= Math.abs(c.z - drag.a.z) ? 'x' : 'z'; if (c.x === drag.a.x && c.z === drag.a.z) drag.first = null;
+      const path = beltPath(drag.a, c, drag.first).map(q => ({ ...q, type: 'belt' })); let ok = true; for (const q of path) { q.ok = world.canPlace('belt', q.x, q.z, q.dir).ok; ok = ok && q.ok; } plan = { adds: path, ok, cost: path.length * costOf('belt'), path: true }; hideGhost(); return;
+    }
+    const o = DEF[bType].w === 1 ? c : origin(bType, bDir, c), r = world.canPlace(bType, o.x, o.z, bDir, moving); plan = { adds: [{ type: bType, x: o.x, z: o.z, dir: bDir, cfg: bCfg }], ok: r.ok, why: r.why, cost: moving ? 0 : costOf(bType) };
+    ghostFor([{ type: bType, x: 0, z: 0, dir: bDir }]).position.set(o.x, .01, o.z); tintGhost(r.ok);
+  } else if (tool === 'clone' && blue) {
+    const [w, h] = span(blue), ox = Math.round(c.fx - w / 2), oz = Math.round(c.fz - h / 2); let ok = true, why; const adds = blue.map(q => ({ ...q, x: q.x + ox, z: q.z + oz })); for (const q of adds) { const r = world.canPlace(q.type, q.x, q.z, q.dir); q.ok = r.ok && !(r.rep && r.rep.length); if (!q.ok) { ok = false; why = r.why || 'Blocked'; } } plan = { adds, ok, why, cost: adds.reduce((s, q) => s + costOf(q.type), 0) };
+    ghostFor(blue).position.set(ox, .01, oz); tintGhost(ok);
+  } else { hideGhost(); if ((tool === 'remove' || tool === 'clone') && drag) { const x0 = Math.min(drag.a.x, c.x), x1 = Math.max(drag.a.x, c.x), z0 = Math.min(drag.a.z, c.z), z1 = Math.max(drag.a.z, c.z); const big = x0 !== x1 || z0 !== z1; plan = { rect: [x0, z0, x1, z1], ents: big ? world.ents.filter(e => e.x + e.fw > x0 && e.x <= x1 && e.z + e.fd > z0 && e.z <= z1) : [pickEnt()].filter(Boolean) }; } else hover = pickEnt(); }
+}
+/* ports, footprints and selection drawn on the floor */
+function drawMarks() {
+  cellB.begin(); const q = (x, z, w, h, r, g, b, a, y = .015) => cellB.push(T(x + w / 2, y, z + h / 2, 0, 0, 0, w - .06, 1, h - .06), r, g, b, a), A = getB(dynB, 'flowArrow');
+  const arrow = (x, z, d, c, s = 1, y = .75) => A.push(T(x, y + Math.sin(performance.now() / 220) * .03, z, -d * PI / 2, 0, 0, s), c[0], c[1], c[2], 1.1), IN = [.1, .42, .8], OUT = [1, .36, .06];
+  const ports = (type, x, z, dir) => { const p = portsOf(type, x, z, dir); for (const i of p.in) { arrow(i.x + .5 - DX[i.m] * .95, i.z + .5 - DZ[i.m] * .95, i.m, IN, 1.25); q(i.x - DX[i.m], i.z - DZ[i.m], 1, 1, ...IN, .3); } if (p.out) { const i = p.out; arrow(i.x + .5 + DX[i.m] * .95, i.z + .5 + DZ[i.m] * .95, i.m, OUT, 1.25); q(i.x + DX[i.m], i.z + DZ[i.m], 1, 1, ...OUT, .3); } };
+  const reach = (x, z, dir, R) => { q(x - DX[dir] * R, z - DZ[dir] * R, 1, 1, ...IN, .4); q(x + DX[dir] * R, z + DZ[dir] * R, 1, 1, ...OUT, .4); };
+  if (overlay) for (const e of world.ents) { if (e.kind === 'track') { if (e.jam > .5 && e.items && (e.items.length || e.lanes)) q(e.x, e.z, 1, 1, .8, .12, .05, .5); continue; } const c = stCol(e); q(e.x - .15, e.z - .15, e.fw + .3, e.fd + .3, c[0], c[1], c[2], .5, .011); }
+  if (plan && plan.adds) for (const a of plan.adds) {
+    const [w, h] = footprint(a.type, a.dir), ok = a.ok === undefined ? plan.ok : a.ok, c = ok ? [.06, .5, .28] : [.75, .08, .03]; q(a.x, a.z, w, h, ...c, .5, .02);
+    if (a.type === 'belt') { if (plan.path || plan.adds.length === 1) arrow(a.x + .5, a.z + .5, a.dir, ok ? [1, .85, .4] : [.8, .1, .05], 1.1, .62); } else if (!blue) { a.type === 'arm' ? reach(a.x, a.z, a.dir, (a.cfg && a.cfg.reach) || 1) : ports(a.type, a.x, a.z, a.dir); }
+    if (a.type !== 'belt' && isTrack(DEF[a.type])) arrow(a.x + .5, a.z + .5, a.dir, [1, .85, .4], 1.1, 1.3);
+  }
+  if (plan && plan.rect) { const [x0, z0, x1, z1] = plan.rect; const c = tool === 'remove' ? [.8, .1, .04] : [.1, .42, .8]; q(x0, z0, x1 - x0 + 1, z1 - z0 + 1, ...c, .25, .02); for (const e of plan.ents) q(e.x, e.z, e.fw, e.fd, ...c, .55, .025); }
+  if (!plan && hover && !hover.dead && tool !== 'build') q(hover.x - .1, hover.z - .1, hover.fw + .2, hover.fd + .2, ...(tool === 'remove' ? [.8, .1, .04] : [1, .95, .8]), tool === 'select' ? .28 : .55);
+  if (sel && !sel.dead) { const p = .55 + .15 * Math.sin(performance.now() / 260), t = .13, x = sel.x - .16, z = sel.z - .16, w = sel.fw + .32, h = sel.fd + .32; for (const r of [[x, z, w, t], [x, z + h - t, w, t], [x, z, t, h], [x + w - t, z, t, h]]) cellB.push(T(r[0] + r[2] / 2, .03, r[1] + r[3] / 2, 0, 0, 0, r[2], 1, r[3]), 1, .42, .05, p + .3); if (sel.kind === 'arm') reach(sel.x, sel.z, sel.dir, sel.reach); else if (sel.kind !== 'track' && sel.kind !== 'gen') ports(sel.type, sel.x, sel.z, sel.dir); }
+  cellB.end(); A.end();
+}
+const STAT = { work: ['Running', 'var(--ok)', [.05, .5, .2]], starved: ['Waiting for input', 'var(--warn)', [.9, .5, .03]], blocked: ['Output blocked', 'var(--bad)', [.8, .08, .03]], hold: ['Holding at limit', 'var(--warn)', [.45, .5, .4]], idle: ['Idle', '#7b7866', [.45, .5, .4]], off: ['Switched off', '#7b7866', [.15, .15, .15]] };
+const stCol = e => STAT[e.status][2];
+
+function rotateSel() {
+  if (tool === 'build') { bDir = (bDir + 1) & 3; return; } if (tool === 'clone' && blue) { blue = rotBlue(blue); return; } if (!sel) return;
+  const e = sel, d = (e.dir + 1) & 3, [fw, fd] = footprint(e.type, d), cands = [[Math.floor(e.cx - fw / 2 + .01), Math.floor(e.cz - fd / 2 + .01)], [e.x, e.z], [Math.ceil(e.cx - fw / 2 - .01), Math.ceil(e.cz - fd / 2 - .01)]];
+  for (const [x, z] of cands) if (world.canPlace(e.type, x, z, d, e).ok) { const s = world.ser(e); world.remove(e); const n = world.place(e.type, x, z, d, s.cfg); undoS.push({ add: [world.ser(n)], rem: [s], dm: 0 }); if (e.kind === 'track' && e.items && n.items && n.type === 'belt') { n.items = e.items; n.items.forEach(i => i.m = d); } select(n); sfx.click(); return; } toast('No room to turn it here', true);
+}
+function startMove() { if (!sel) return; const e = sel, cfg = world.cfgOf(e), t = e.type, d = e.dir; setTool('build', t, cfg); bDir = d; moving = e; showTip(); }
+function pipette(e) { const cfg = world.cfgOf(e); setTool('build', e.type, cfg); bDir = e.dir; }
+
+let down = null;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.over = true; if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) { if (!down.moved) { down.moved = true; if (tool === 'select') { fly = null; if (down.b !== 0) stopFollow(); } } } });
+canvas.addEventListener('pointerleave', () => { ptr.over = false; hover = null; });
+canvas.addEventListener('pointerdown', e => {
+  canvas.focus({ preventScroll: true }); $('menu').style.display = 'none'; ptr.x = e.clientX; ptr.y = e.clientY; ptr.over = true; down = { x: e.clientX, y: e.clientY, b: e.button, moved: false }; if (tour && e.button === 0) setTour(false);
+  if (e.button === 0 && tool !== 'select') { castTo(ptr.x, ptr.y); const c = groundCell(bType === 'belt' ? .3 : 0); if (c && !(tool === 'clone' && blue) && !(tool === 'build' && bType !== 'belt')) drag = { a: c, first: null }; canvas.setPointerCapture(e.pointerId); }
+});
+canvas.addEventListener('pointerup', e => {
+  const d = down; down = null; if (!d) return; if (e.button === 2 && !d.moved) { if (tool !== 'select') setTool('select'); else select(null); return; } if (e.button !== 0) return; updatePlan();
+  if (tool === 'select') { if (d.moved) return; const e2 = pickEnt(), it = pickItem(); if (it && isTrack(e2) && e.detail >= 0) lastItem = it; else lastItem = null; select(e2); return; }
+  if (tool === 'build' && plan) {
+    if (!plan.ok) { if (plan.path) { const good = plan.adds.filter(a => a.ok); if (good.length && good.length === plan.adds.length) { } else toast('That run is blocked. Red cells are occupied or outside the hall.', true); } else toast(plan.why || 'Blocked', true); }
+    else if (plan.cost > world.money && !world.free) toast('Not enough credits', true);
+    else if (moving) { const m = moving, a = plan.adds[0], s = world.ser(m); world.remove(m); const n = world.place(a.type, a.x, a.z, a.dir, s.cfg); undoS.push({ add: [world.ser(n)], rem: [s], dm: 0 }); moving = null; sfx.click(); setTool('select'); select(n); }
+    else { commit(plan.adds, []); if (plan.path && plan.adds.length > 1) bDir = plan.adds[plan.adds.length - 1].dir; }
+  } else if (tool === 'clone' && blue && plan) { if (!plan.ok) toast(plan.why || 'Blocked', true); else if (plan.cost > world.money && !world.free) toast('Not enough credits. This copy costs ' + cr(plan.cost), true); else { commit(plan.adds, []); toast('Line copied'); } }
+  else if (tool === 'clone' && drag && plan) { if (plan.ents.length) { blue = norm(plan.ents.map(q => world.ser(q))); showTip(); } }
+  else if (tool === 'remove' && plan && plan.ents) { if (plan.ents.length) commit([], plan.ents); }
+  drag = null;
+});
+let lastItem = null;
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input[type=text],select')) return; const k = e.code; if (e.ctrlKey || e.metaKey) { if (k === 'KeyZ') { undo(); e.preventDefault(); } if (k === 'KeyS') { e.preventDefault(); saveGame(); } return; }
+  if (/^(Arrow|Key[WASD]$)/.test(k)) { if (e.target.type !== 'range') { keys.add(k); e.preventDefault(); } return; } if (e.repeat) return;
+  if (k === 'Space') { e.preventDefault(); setSpeed(simSpeed ? 0 : lastSpeed); } else if (k === 'Escape') { if ($('help').style.display === 'block') $('help').style.display = 'none'; else if (document.body.classList.contains('clean')) { setClean(false); setTour(false); } else if (tool !== 'select') setTool('select'); else { select(null); stopFollow(); } }
+  else if (k === 'KeyR') rotateSel(); else if (k === 'KeyX') setTool(tool === 'remove' ? 'select' : 'remove'); else if (k === 'KeyC') setTool(tool === 'clone' ? 'select' : 'clone'); else if (k === 'KeyM') startMove(); else if (k === 'KeyQ') { castTo(ptr.x, ptr.y); const t = sel || pickEnt(); if (t) pipette(t); }
+  else if ((k === 'Delete' || k === 'Backspace') && sel) commit([], [sel]); else if (k === 'KeyV') { overlay = !overlay; syncTools(); } else if (k === 'KeyN') { nightT = nightT ? 0 : 1; syncTools(); } else if (k === 'KeyF') { sel ? focusOn(sel) : isoView(); } else if (k === 'KeyH') setClean(!document.body.classList.contains('clean')); else if (k === 'KeyP') { setTour(!tour); setClean(tour); } else if (k === 'KeyT') follow ? stopFollow() : startFollow();
+  else if (k === 'BracketLeft' || k === 'BracketRight') { const o = camera.position.clone().sub(orbit.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (k === 'BracketLeft' ? -1 : 1) * PI / 4); flyTo(orbit.target.clone(), o); }
+  else { const t = TYPES.find(t => DEF[t].key && k === 'Digit' + DEF[t].key); if (t) setTool('build', t); }
+});
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+function setSpeed(s) { simSpeed = s; if (s) lastSpeed = s; document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
+$('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); b.blur(); } };
+function setClean(v) { document.body.classList.toggle('clean', v); if (v) { select(null); setTool('select'); } }
+function setTour(v) { tour = v; syncTools(); }
+
+/* ── interface ── */
+const SVG = { labels: '<path d="M3 5h8l6 5-6 5H3z"/><path d="M7 10h.01"/>', night: '<path d="M16 11.5A6.5 6.5 0 018.500 4 6.500 6.500 0 1016 11.500z"/>', sound: '<path d="M3 8v4h3l4 3V5L6 8zM13 7.500a4 4 0 010 5"/>', follow: '<circle cx="10" cy="10" r="3"/><path d="M10 2v4M10 14v4M2 10h4M14 10h4"/>', iso: '<path d="M10 2.500l7 4v7l-7 4-7-4v-7zM3 6.500l7 4 7-4M10 10.500v7"/>', tour: '<path d="M4 4h12v9H4zM7 17h6M8.500 6.500l4 2-4 2z"/>', help: '<path d="M7.500 7.500a2.500 2.500 0 113.500 2.300c-.7.400-1 .8-1 1.700M10 14.500h.01"/><circle cx="10" cy="10" r="7.500"/>', select: '<path d="M5 3l12 9-6 .6L8 18z"/>', clone: '<path d="M7 7h10v10H7zM13 7V3H3v10h4"/>', remove: '<path d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11"/>', undo: '<path d="M7 5L3 9l4 4M3 9h9a5 5 0 010 9"/>' };
+const TB = [['follow', 'Follow a part from ore to dispatch (T)', () => follow ? stopFollow() : startFollow(), () => follow], ['labels', 'Show machine status (V)', () => overlay = !overlay, () => overlay], ['night', 'Night shift (N)', () => nightT = nightT ? 0 : 1, () => nightT], ['sound', 'Sound', () => sfx.toggle(), () => sfx.on], ['iso', 'Isometric view (F)', () => { stopFollow(); isoView(); }, () => false], ['tour', 'Presentation view: hides panels and orbits (P)', () => { setTour(true); setClean(true); toast('Press Esc to bring the panels back'); }, () => tour], ['help', 'Controls', () => $('help').style.display = 'block', () => false]];
+for (const [k, t, f] of TB) { const b = el(`<button class="ic" title="${t}" aria-label="${t}" data-k="${k}"><svg viewBox="0 0 20 20">${SVG[k]}</svg></button>`); b.onclick = () => { f(); syncTools(); b.blur(); }; $('tools').append(b); }
+function syncTools() { for (const [k, , , on] of TB) $('tools').querySelector(`[data-k=${k}]`).classList.toggle('on', !!on()); }
+let IMG = {};
+const SHORT = { source: 'Dispenser', furnace: 'Furnace', press: 'Press', winder: 'Winder', moulder: 'Moulder', assembler: 'Assembly', arm: 'Robot', scanner: 'Scanner', storage: 'Buffer', dock: 'Dispatch', generator: 'Generator' };
+function buildDock() {
+  const D = $('dock'), grp = [['belt', 'splitter', 'sorter', 'junction', 'scanner', 'arm'], ['source', 'furnace', 'press', 'winder', 'moulder', 'assembler', 'packager'], ['storage', 'dock', 'recycler', 'generator']];
+  const t0 = el('<div class="g"></div>'); for (const [k, n, key] of [['select', 'Select', 'Esc'], ['clone', 'Copy line', 'C'], ['remove', 'Remove', 'X'], ['undo', 'Undo', '']]) { const b = el(`<button class="it" data-tool="${k}"><svg viewBox="0 0 20 20">${SVG[k]}</svg><span class="k">${key}</span>${n}</button>`); b.onclick = () => { k === 'undo' ? undo() : setTool(tool === k ? 'select' : k); b.blur(); }; t0.append(b); } D.append(t0);
+  for (const g of grp) { const G = el('<div class="g"></div>'); for (const t of g) { const b = el(`<button class="it" data-type="${t}"><img src="${IMG[t]}" alt=""><span class="k">${DEF[t].key || ''}</span>${SHORT[t] || DEF[t].name}</button>`); b.onclick = () => { bType === t && tool === 'build' ? setTool('select') : setTool('build', t); b.blur(); }; b.onpointerenter = () => { hoverT = t; showTip(); }; b.onpointerleave = () => { hoverT = null; showTip(); }; G.append(b); } D.append(G); }
+}
+let hoverT = null;
+function syncDock() { document.querySelectorAll('.it').forEach(b => { b.classList.toggle('on', b.dataset.type ? tool === 'build' && b.dataset.type === bType : b.dataset.tool === tool); if (b.dataset.type) b.classList.toggle('poor', !world.free && DEF[b.dataset.type].cost > world.money); }); }
+function showTip() {
+  const t = $('tip'); let a, b, c = ''; const ty = hoverT || (tool === 'build' ? bType : null);
+  if (ty) { const D = DEF[ty]; a = moving ? 'Moving ' + D.name.toLowerCase() : D.name; b = tool === 'build' && !hoverT ? (ty === 'belt' ? 'Drag to lay a run, R turns a single belt.' : 'Click to place, R turns it. Blue feeds in, orange comes out.') : D.blurb; c = (world.free ? 'Free' : cr(D.cost)) + (D.supply ? `, +${D.supply} kW` : `, ${D.kw} kW`); }
+  else if (tool === 'remove') { a = 'Remove'; b = 'Click a machine or drag a box. You get 75% of the price back.'; }
+  else if (tool === 'clone') { a = 'Copy line'; b = blue ? 'Click to place the copy, R turns it.' : 'Drag a box around the machines and belts to copy.'; if (blue) c = cr(blue.reduce((s, q) => s + costOf(q.type), 0)); }
+  if (!a) { t.style.display = 'none'; return; } t.style.display = 'flex'; t.children[0].textContent = a; t.children[1].textContent = b; t.children[2].textContent = c;
+}
+function tipLive() { if (tool === 'build' && !hoverT && plan) { const t = $('tip'); t.classList.toggle('bad', !plan.ok); if (plan.path) t.children[2].textContent = `${plan.adds.length} belts, ${world.free ? 'free' : cr(plan.cost)}`; else t.children[2].textContent = plan.ok ? (moving ? 'No charge' : world.free ? 'Free' : cr(plan.cost)) : plan.why || 'Blocked'; } else $('tip').classList.remove('bad'); }
+
+/* inspector: controls are built once per selection, live values refresh through `live` */
+let live = [];
+function select(e) { sel = e; const I = $('insp'); live = []; if (!e) { I.style.display = 'none'; return; } I.style.display = 'block'; renderInsp(); }
+const FILT = [['any', 'Any item'], ['defect', 'Tagged defects'], ...ITEM_KEYS.map(k => [k, ITEMS[k].name])];
+function renderInsp() {
+  const e = sel, D = e.D, I = $('insp'); live = []; I.innerHTML = '';
+  const h = el(`<header><img src="${IMG[e.type]}" alt=""><div><h3>${label(e)}</h3><div class="st"></div></div><button class="x" aria-label="Close">×</button></header>`); h.querySelector('.x').onclick = () => select(null); I.append(h); const st = h.querySelector('.st'); live.push(() => { const s = STAT[e.status] || STAT.idle; st.textContent = s[0] + (world.sat < .985 && e.on && e.status === 'work' ? ', low power' : ''); st.style.setProperty('--c', s[1]); });
+  const B = el('<div class="body"></div>'); I.append(B); const add = x => { B.append(x); return x; };
+  const sw = (txt, get, set) => { const b = add(el(`<button class="sw" role="switch"><span>${txt}</span><i></i></button>`)); const s = () => { b.classList.toggle('on', get()); b.setAttribute('aria-checked', get()); }; b.onclick = () => { set(!get()); s(); }; s(); };
+  const slider = (txt, min, max, step, get, set, fmt) => { const f = add(el(`<div class="f"><label>${txt}<b class="num"></b></label><input type="range" aria-label="${txt}" min="${min}" max="${max}" step="${step}"></div>`)), i = f.querySelector('input'), v = f.querySelector('b'); i.value = get(); v.textContent = fmt(get()); i.oninput = () => { set(+i.value); v.textContent = fmt(+i.value); }; return f; };
+  const pick = (txt, opts, get, set) => { const r = add(el(`<div class="row"><span>${txt}</span><select aria-label="${txt}">${opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select></div>`)), s = r.querySelector('select'); s.value = get(); s.onchange = () => { set(s.value); s.blur(); }; };
+  const kv = rows => { const g = add(el('<div class="kv num"></div>')); for (const [k, fn] of rows) { const b = el('<b></b>'); g.append(el(`<span>${k}</span>`), b); live.push(() => b.textContent = fn()); } };
+  const meter = (txt, val, fmt, col) => { const f = add(el(`<div class="f"><div class="l">${txt}<b class="num"></b></div><div class="bar"><i style="background:${col || 'var(--grn)'}"></i></div></div>`)), b = f.querySelector('b'), i = f.querySelector('i'); live.push(() => { b.textContent = fmt(); i.style.width = clamp(val(), 0, 1) * 100 + '%'; }); };
+  sw(e.kind === 'track' ? 'Drive on' : 'Power on', () => e.on, v => e.on = v); const pct = v => Math.round(v * 100) + '%';
+  if (e.kind === 'gen') { slider('Output limit', .25, 1, .05, () => e.speed, v => e.speed = v, v => Math.round(v * D.supply) + ' kW'); meter('Load', () => e.load, () => pct(e.load)); add(el('<p class="note">Generators cover demand above the 620 kW grid contract. Fuel costs 70% more than grid power.</p>')); }
+  else {
+    const f = slider(e.kind === 'track' ? 'Belt speed' : 'Speed', .25, 2, .05, () => e.speed, v => e.speed = v, pct);
+    if (['press', 'winder', 'moulder', 'assembler'].includes(e.type)) f.append(el('<span class="note">Above 100% draws much more power and makes more defects.</span>'));
+    if (e.type === 'belt') { const b = f.appendChild(el('<button class="btn">Apply to the whole connected line</button>')); b.onclick = () => { const n = flood(e); n.forEach(q => q.speed = e.speed); toast(`Speed set on ${n.length} belts`); }; }
+  }
+  if (e.kind === 'craft') {
+    if (D.recipes.length > 1) pick('Makes', [...(D.auto ? [['auto', 'Whatever arrives']] : []), ...D.recipes.map(r => [r, RECIPES[r].name])], () => e.recipe, v => { e.recipe = v; e.pad = {}; renderInsp(); });
+    const rn = () => e.job ? RECIPES[e.job.r] : e.recipe !== 'auto' ? RECIPES[e.recipe] : null;
+    meter('Cycle', () => e.job ? e.prog : 0, () => { const r = rn(); return r ? (r.time / e.speed / Math.max(.05, world.sat)).toFixed(1) + ' s' : '–'; }, 'var(--acc)');
+    const ins = [...new Set((e.recipe === 'auto' ? D.recipes : [e.recipe]).flatMap(r => Object.keys(RECIPES[r].in)))]; kv([...ins.map(t => [ITEMS[t].name + ' queued', () => (e.inv[t] || []).length]), ['Made in total', () => e.count.toLocaleString('en-US')], ...(D.defect ? [['Defects', () => e.defects + (e.count ? ` (${(e.defects / e.count * 100).toFixed(1)}%)` : '')]] : []), ['Drawing now', () => Math.round(e.kwNow || 0) + ' kW']]);
+    const u = add(el('<div class="f"><div class="l">Last 20 seconds</div><div class="bar" style="height:8px"><i style="background:var(--ok)"></i><i style="background:#cf8f22"></i><i style="background:var(--bad)"></i></div><div class="note num"></div></div>')), i = u.querySelectorAll('i'), n = u.querySelector('.note'); live.push(() => { const q = e.util; [q.w, q.s, q.b].forEach((v, k) => i[k].style.width = v * 100 + '%'); n.textContent = `Working ${pct(q.w)}, waiting ${pct(q.s)}, blocked ${pct(q.b)}`; });
+  }
+  if (e.kind === 'source') { pick('Material', RAWS.map(r => [r, ITEMS[r].name + ', ₵' + ITEMS[r].cost]), () => e.mat, v => { e.mat = v; }); slider('Floor limit', 2, 40, 1, () => e.limit, v => e.limit = v, v => v + ' units'); add(el('<p class="note">Pauses while this many of its units are still on belts, so a shared line cannot clog.</p>')); meter('Hopper', () => e.stock / 60, () => e.order ? 'Refilling' : e.stock + ' of 60'); kv([['On belts now', () => e.live], ['Dispensed', () => e.count.toLocaleString('en-US')]]); }
+  if (e.type === 'sorter') { const o = [['none', 'Closed'], ['rest', 'Everything else'], ['defect', 'Tagged defects'], ['overflow', 'Overflow when blocked'], ...ITEM_KEYS.map(k => [k, ITEMS[k].name])]; add(el('<div class="l" style="font-weight:600">Sorting rules</div>')); for (const [k, n] of [['L', 'Left'], ['F', 'Ahead'], ['R', 'Right']]) pick(n, o, () => e.rules[k], v => e.rules[k] = v); add(el('<p class="note">Sides are seen facing the direction of travel. Defects need a vision scanner upstream.</p>')); kv([['Last item', () => e.lastItem ? ITEMS[e.lastItem].name : '–'], ['Sorted', () => e.count.toLocaleString('en-US')]]); }
+  if (e.type === 'scanner') kv([['Inspected', () => e.count.toLocaleString('en-US')], ['Defects found', () => e.bad], ['Defect rate', () => e.count ? (e.bad / e.count * 100).toFixed(1) + '%' : '–'], ['Last item', () => e.lastItem ? ITEMS[e.lastItem].name : '–']]);
+  if (e.kind === 'track' && !['sorter', 'scanner'].includes(e.type)) kv([['Items passed', () => e.count.toLocaleString('en-US')]]);
+  if (e.kind === 'arm') { pick('Picks', FILT, () => e.filter, v => e.filter = v); pick('Reach', [[1, '1 cell'], [2, '2 cells']], () => e.reach, v => { e.reach = +v; }); kv([['Holding', () => e.held ? ITEMS[e.held.type].name : 'Nothing'], ['Moves made', () => e.count.toLocaleString('en-US')]]); }
+  if (e.kind === 'store') { sw('Release items', () => e.release, v => e.release = v); slider('Safety stock', 0, 40, 1, () => e.reserve, v => e.reserve = v, v => v + ' items'); meter('Fill', () => e.inv.length / D.cap, () => `${e.inv.length} of ${D.cap}`); kv([['Released', () => e.count.toLocaleString('en-US')]]); }
+  if (e.kind === 'dock') { meter('Pallet', () => e.pallet.length / 8, () => e.lift >= 0 ? 'Lowering' : e.pallet.length + ' of 8'); kv([['Units shipped', () => e.count.toLocaleString('en-US')], ['Earned', () => cr(e.value)]]); add(el('<p class="note">Paid when a full pallet reaches the loading level. Unboxed goods sell for 70%, defective ones for 35%.</p>')); }
+  if (e.kind === 'sink') kv([['Shredded', () => e.count.toLocaleString('en-US')], ['Scrap value', () => cr(e.value)]]);
+  if (lastItem && isTrack(e)) { const it = lastItem, b = add(el(`<button class="btn">Follow this ${ITEMS[it.type].name.toLowerCase()}</button>`)); b.onclick = () => startFollow(it.id); }
+  const bt = add(el('<div class="btns"></div>')); for (const [n, k, f, c] of [['Turn', 'R', rotateSel, ''], ['Move', 'M', startMove, ''], ['Duplicate', 'Q', () => pipette(e), ''], ['Remove', 'Del', () => commit([], [e]), 'dng']]) { const b = el(`<button class="btn ${c}">${n} <kbd>${k}</kbd></button>`); b.onclick = f; bt.append(b); }
+  live.forEach(f => f());
+}
+function flood(e) { const seen = new Set([e]), Q = [e]; while (Q.length) { const c = Q.pop(); for (let d = 0; d < 4; d++) { const n = world.at(c.x + DX[d], c.z + DZ[d]); if (!isTrack(n) || seen.has(n)) continue; const fw = (c.type !== 'belt' && c.type !== 'scanner') || c.dir === d, bw = (n.type !== 'belt' && n.type !== 'scanner') || n.dir === opp(d); if ((fw && world.opens(n, d, n.x, n.z)) || (bw && world.opens(c, opp(d), c.x, c.z))) { seen.add(n); Q.push(n); } } } return [...seen]; }
+
+/* one series per chart, crosshair on hover */
+class Chart {
+  constructor(id, key, unit, cap) { this.el = $(id); this.key = key; this.unit = unit; this.cap = cap; this.el.innerHTML = '<svg viewBox="0 0 230 54" preserveAspectRatio="none"><line x1="0" x2="230" y1="53" y2="53" stroke="#a99c7e"/><path class="a" fill="#c24a16" opacity=".13"/><path class="c" fill="none" stroke="#1d2b27" stroke-dasharray="4 3" opacity=".55" vector-effect="non-scaling-stroke"/><path class="l" fill="none" stroke="#c24a16" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><line class="h" y1="0" y2="54" stroke="#1d2b27" vector-effect="non-scaling-stroke" style="display:none"/></svg><div class="tip num"></div>'; const q = s => this.el.querySelector(s); this.a = q('.a'); this.l = q('.l'); this.c = q('.c'); this.h = q('.h'); this.tip = q('.tip'); this.el.onpointermove = e => { const r = this.el.getBoundingClientRect(); this.mx = (e.clientX - r.left) / r.width; this.hov(); }; this.el.onpointerleave = () => { this.mx = undefined; this.h.style.display = this.tip.style.display = 'none'; }; }
+  draw() { const H = world.hist, n = H.length; if (n < 2) { for (const p of [this.a, this.l, this.c]) p.setAttribute('d', ''); return; } let mx = 1; for (const q of H) mx = Math.max(mx, q[this.key], this.cap ? q[this.cap] : 0); mx *= 1.08; const X = i => i / (n - 1) * 230, Y = v => 53 - v / mx * 50; const p = H.map((q, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(q[this.key]).toFixed(1)).join(''); this.l.setAttribute('d', p); this.a.setAttribute('d', p + 'L230 53L0 53Z'); if (this.cap) this.c.setAttribute('d', H.map((q, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(q[this.cap]).toFixed(1)).join('')); this.hov(); }
+  hov() { if (this.mx === undefined) return; const H = world.hist, i = clamp(Math.round(this.mx * (H.length - 1)), 0, H.length - 1), q = H[i]; if (!q) return; const x = i / (H.length - 1); this.h.setAttribute('x1', x * 230); this.h.setAttribute('x2', x * 230); this.h.style.display = ''; this.tip.style.display = 'block'; this.tip.style.left = clamp(x * 100, 22, 78) + '%'; const ago = Math.round(world.t - q.t); this.tip.textContent = `${Math.round(q[this.key])} ${this.unit}, ${ago < 2 ? 'now' : ago + ' s ago'}`; }
+}
+const ch1 = new Chart('c1', 'ship', 'per min'), ch2 = new Chart('c2', 'kw', 'kW', 'cap'); const goodsRow = {}, SHOWN = ['steel', 'cuingot', 'housing', 'coil', 'shell', 'motor', 'drive', 'carton'];
+function buildGoods() { for (const k of SHOWN) { const r = el(`<table><tr><td><img src="${IMG['i_' + k]}" alt="">${ITEMS[k].name}</td><td class="num"></td><td class="num"></td></tr></table>`).querySelector('tr'); $('goods').append(r); goodsRow[k] = r.children; } }
+let attKey = '', uiT = 0, slowT = 0;
+function refresh(dt) {
+  uiT -= dt; slowT -= dt; if (uiT > 0) return; uiT = .2; const w = world;
+  $('kMoney').textContent = w.free ? 'Free build' : cr(w.money); const net = w.flow('inc') - w.flow('exp'); $('kNet').textContent = w.free ? 'no costs' : (net >= 0 ? '+' : '') + cr(net) + ' per min'; $('kNet').style.color = net < 0 && !w.free ? 'var(--bad)' : '';
+  $('kRate').textContent = w.rate('drive').toFixed(0); $('kShip').textContent = w.shipped.toLocaleString('en-US'); const tot = ['housing', 'coil', 'shell', 'motor', 'drive'].reduce((s, k) => s + w.made[k], 0); $('kYield').textContent = tot ? (100 - w.defects / tot * 100).toFixed(1) + '%' : '–';
+  $('kPow').textContent = `${Math.round(w.demand)} of ${Math.round(w.supply)} kW`; const r = w.demand / w.supply; $('pBar').style.width = Math.min(100, r * 100) + '%'; $('pBar').style.background = r > 1 ? 'var(--bad)' : r > .88 ? '#cf8f22' : 'var(--grn)'; $('kPow').style.color = r > 1 ? 'var(--bad)' : '';
+  const s = Math.floor(w.t); $('kClock').textContent = (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); $('kFps').textContent = Math.round(fps) + ' fps';
+  if (sel) live.forEach(f => f()); if (follow && followAt) { const a = followAt, tr = a.e.kind === 'track'; const sc = Math.floor(w.t - a.it.born); $('folT').textContent = `${ITEMS[a.it.type].name} ${tr ? 'on the line' : 'in ' + label(a.e).toLowerCase()}, ${Math.floor(sc / 60)}:${String(sc % 60).padStart(2, '0')} since dispensed`; }
+  if (slowT > 0) return; slowT = .8; syncDock();
+  const O = w.order; $('oName').textContent = 'Order ' + O.n; $('oCount').textContent = `${Math.min(O.got, O.need)} of ${O.need} cartons`; $('oBar').style.width = clamp(O.got / O.need, 0, 1) * 100 + '%'; $('oPay').textContent = `${cr(O.reward)} bonus when it ships complete`;
+  ch1.draw(); ch2.draw(); $('c1v').textContent = Math.round(w.rate('drive')); $('c2v').textContent = Math.round(w.demand);
+  const fc = w.floorCount(); for (const k of SHOWN) { goodsRow[k][1].textContent = Math.round(w.rate(k)); goodsRow[k][2].textContent = fc[k]; }
+  const d = w.diagnose().slice(0, 3), key = d.map(q => q.title + q.text).join(); if (key + !w.ents.length !== attKey) { attKey = key + !w.ents.length; const A = $('att'); A.innerHTML = ''; if (!d.length) A.append(el(`<div class="note">${w.ents.some(q => q.kind === 'craft') ? 'The line is balanced. Nothing is waiting or blocked.' : 'The hall is empty. Place a dispenser, run a belt to a furnace, and build on from there.'}</div>`)); for (const q of d) { const b = el(`<button class="att" style="--c:${q.sev >= 2 ? 'var(--bad)' : '#cf8f22'}"><b>${q.title}</b><span>${q.text}</span></button>`); b.onclick = () => { if (q.e && !q.e.dead) { setTool('select'); select(q.e); focusOn(q.e); } }; A.append(b); } }
+}
+/* status labels over machines */
+const labs = new Map();
+function drawLabels() {
+  const L = $('labels'); if (!overlay) { if (labs.size) { L.innerHTML = ''; labs.clear(); } return; }
+  for (const [e, d] of labs) if (e.dead) { d.remove(); labs.delete(e); }
+  for (const e of world.ents) { if (e.kind === 'track' || e.kind === 'arm') continue; let d = labs.get(e); if (!d) { d = document.createElement('div'); L.append(d); labs.set(e, d); } _v.set(e.cx, (HGT[e.type] || 1.5) + .5, e.cz).project(camera); const on = _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1; d.style.display = on ? '' : 'none'; if (!on) continue; d.style.transform = `translate(${((_v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - _v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; const s = STAT[e.status], tx = label(e) + (e.kind === 'craft' ? ` ${Math.round(e.util.w * 100)}%` : e.kind === 'store' ? ` ${e.inv.length}/${e.D.cap}` : e.kind === 'dock' ? ` ${e.pallet.length}/8` : ''); if (d.textContent !== tx) d.textContent = tx; d.style.setProperty('--c', s[1]); }
+}
+
+/* ── menu, save, expansion ── */
+const SAVE = 'linework.save.v1';
+function hookWorld() { world.onEvent = (t, e, d) => { if (quiet) return; if (t === 'order') { toast(`Order ${d.n} complete, ${cr(d.reward)} bonus`); sfx.chime(); } else if (t === 'ship') { if (!d) return; sfx.chime(); } else if (t === 'trackEnd') { const s = Math.floor(world.t - d.it.born); const was = follow; if (was) { follow = false; $('follow').style.display = 'none'; syncTools(); toast(`${ITEMS[d.it.type].name} ${d.how} after ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); } } }; }
+let quiet = false;
+function swapWorld(fn, warm) { const free = world.free; stopFollow(); select(null); setTool('select'); undoS = []; fn(); world.free = free; hookWorld(); if (warm) { quiet = true; world.run(warm, 1 / 40); quiet = false; } buildHall(world.w, world.h); drawnTopo = -1; isoView(); }
+function starter() { world.reset(48, 32); buildPlant(world); world.money = 30000; }
+function saveGame() { try { localStorage.setItem(SAVE, JSON.stringify(world.save())); toast('Plant saved in this browser'); } catch { toast('This browser blocked saving', true); } }
+function hasSave() { try { return !!localStorage.getItem(SAVE); } catch { return false; } }
+function expand() { const c = world.free ? 0 : 6000; if (world.w + 12 > MAXW && world.h + 8 > MAXH) return toast('The hall is at full size', true); if (world.money < c) return toast('Not enough credits. An extension costs ' + cr(c), true); world.money -= c; if (world.w + 12 <= MAXW) world.w += 12; else world.h = Math.min(MAXH, world.h + 8); buildHall(world.w, world.h); isoView(); toast(`Hall extended to ${world.w} by ${world.h} cells`); }
+function buildMenu() {
+  const M2 = $('menu'); M2.innerHTML = ''; const add = (n, r, f, dis) => { const b = el(`<button><span>${n}</span><span class="k">${r}</span></button>`); b.disabled = !!dis; b.onclick = () => { f(); M2.style.display = 'none'; }; M2.append(b); }, hr = () => M2.append(el('<hr>'));
+  add('Save plant', 'Ctrl S', saveGame); add('Load saved plant', '', () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); swapWorld(() => world.load(s)); world.free = !!s.free; toast('Plant loaded'); } catch { toast('That save could not be read', true); } }, !hasSave()); hr();
+  add('Reset to the starter plant', '', () => swapWorld(starter, 280)); add('Start with an empty hall', '', () => swapWorld(() => world.reset(48, 32))); hr();
+  add('Extend the hall', world.free ? 'free' : '₵6,000', expand); add('Free build', world.free ? 'On' : 'Off', () => { world.free = !world.free; toast(world.free ? 'Free build on: nothing costs credits' : 'Free build off'); }); hr();
+  add('Graphics', qualAuto ? `Auto (${QUAL[qual].name})` : QUAL[qual].name, () => { if (qualAuto) { qualAuto = false; setQual(3); } else if (qual > 0) setQual(qual - 1); else { qualAuto = true; setQual(2); } toast('Graphics: ' + (qualAuto ? 'auto' : QUAL[qual].name.toLowerCase())); });
+}
+$('brand').onclick = () => { const m = $('menu'), o = m.style.display === 'block'; if (!o) buildMenu(); m.style.display = o ? 'none' : 'block'; };
+$('help').innerHTML = `<h2>Running the plant<button class="x" aria-label="Close">×</button></h2><p>Ore is melted, stamped and wound into motors, joined with moulded shells, inspected, boxed in pairs and palletised. Every item is simulated, so a slow machine really does back up the line behind it.</p>
+<div class="c">${[['Orbit', 'Drag'], ['Pan', 'Right-drag or WASD'], ['Zoom', 'Scroll'], ['Turn the view 45°', '[ and ]'], ['Pause', 'Space'], ['Build', '1 to 0, or the bar'], ['Turn a machine', 'R'], ['Move the selection', 'M'], ['Duplicate with settings', 'Q'], ['Copy a whole line', 'C'], ['Remove', 'X or Del'], ['Undo', 'Ctrl Z'], ['Machine status', 'V'], ['Follow a part', 'T'], ['Night shift', 'N'], ['Hide panels', 'H']].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>
+<p>To raise output, click the machine named as the bottleneck. Speed it up, or place a second one beside it with a splitter. Watch the power bar: past capacity, every machine slows down.</p>`;
+$('help').querySelector('.x').onclick = () => $('help').style.display = 'none';
+
+/* ── main loop ── */
+let fps = 60, last = 0, fN = 0, fT = 0, warmT = 0, cpu = 0;
+function frame(ts) {
+  requestAnimationFrame(frame); const raw = (ts - last) / 1000 || .016; last = ts; const dt = Math.min(raw, .1), c0 = performance.now();
+  if (raw < .5) { fN++; fT += raw; if (fT >= .5) { fps = lerp(fps, fN / fT, .6); fN = 0; fT = 0; warmT += .5; if (qualAuto && warmT > 3 && fps < 50 && qual > 0 && !document.hidden) { setQual(qual - 1); warmT = 0; } } }
+  if (simSpeed) { const total = dt * simSpeed, n = Math.max(1, Math.ceil(total / (1 / 50))); for (let i = 0; i < n; i++) { world.step(total / n); if (performance.now() - c0 > 24) break; } simT += total; }
+  fx.dt = simSpeed ? dt * Math.min(simSpeed, 4) : 0; U.time.value = simT;
+  stepCam(dt); stepWalls(dt); applyLight(dt); const g = tool === 'select' ? 0 : 1; U.grid.value += (g - U.grid.value) * Math.min(1, dt * 8); U.arrows.value += ((tool === 'select' ? .13 : .6) - U.arrows.value) * Math.min(1, dt * 8);
+  if (tool === 'select' && !down && ptr.over) { castTo(ptr.x, ptr.y); hover = pickEnt(); canvas.style.cursor = hover ? 'pointer' : ''; plan = null; hideGhost(); } else if (tool !== 'select') { updatePlan(); tipLive(); } else { plan = null; hideGhost(); }
+  drawWorld(world, simT, fx.dt); drawMarks(); composer.render(dt); drawLabels(); refresh(dt); cpu = lerp(cpu, performance.now() - c0, .05);
+}
+function boot() {
+  const r = { belt: .78, splitter: .8, sorter: 1.0, junction: .8, scanner: 1.0, arm: 1.0, source: 2.35, furnace: 2.7, press: 2.6, winder: 2.3, moulder: 2.6, assembler: 3.3, packager: 2.4, storage: 2.6, dock: 2.9, recycler: 1.9, generator: 2.4 }, y = { belt: .35, splitter: .3, sorter: .55, junction: .3, scanner: .65, arm: .75, source: 1.15, furnace: 1.5, press: 1.75, winder: 1.35, moulder: 1.5, assembler: .7, packager: 1, storage: 1.35, dock: 1.1, recycler: .5, generator: 1.4 };
+  const jobs = TYPES.map(t => [t, buildProto(t, null), r[t], y[t]]); for (const k of ITEM_KEYS) { const G = new THREE.Group(), q = new THREE.BufferGeometry(), S = PART['i_' + k]; for (const a in S.attributes) q.setAttribute(a, S.attributes[a]); q.setIndex(S.index); q.setAttribute('iTint', new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1, 0]), 4)); const me = new THREE.InstancedMesh(q, machineMat, 1); me.setMatrixAt(0, new THREE.Matrix4()); me.frustumCulled = false; G.add(me); jobs.push(['i_' + k, G, .42, .15]); }
+  IMG = makeThumbs(jobs); buildDock(); buildGoods(); starter(); hookWorld(); quiet = true; world.run(280, 1 / 40); quiet = false; world.money = 30000;
+  let gpu = ''; try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; } catch { } buildHall(world.w, world.h); setQual(/RTX|RX [67]\d{3}|RX 9|M[1-9] (Pro|Max|Ultra)|Arc/i.test(gpu) ? 3 : 2);
+  isoView(); flyTo(fly.b, fly.ob, true); applyLight(1); setTool('select'); syncTools(); requestAnimationFrame(t => { last = t; frame(t); setTimeout(() => { $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 500); }, 200); });
+}
+window.LINEWORK = { get world() { return world; }, renderer, scene, camera, orbit, get stats() { return { fps, cpu, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, qual: QUAL[qual].name }; }, setQual, setTool, setSpeed, select, commit, startFollow, isoView, flyTo, THREE, label, set night(v) { nightT = v; }, set overlay(v) { overlay = v; } };
+boot();
+</script>
+</body>
+</html>

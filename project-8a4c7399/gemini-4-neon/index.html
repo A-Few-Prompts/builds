@@ -1,0 +1,4024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NEXUS WORKS — 3D Automated Factory Simulation</title>
+<style>
+  :root {
+    --bg: #0e1218;
+    --panel: rgba(16, 21, 29, 0.90);
+    --panel-solid: #121822;
+    --panel-hover: rgba(30, 41, 56, 0.95);
+    --border: rgba(148, 163, 184, 0.18);
+    --border-strong: rgba(245, 158, 11, 0.45);
+    --text: #e2e8f0;
+    --muted: #8b9bb0;
+    --amber: #f59e0b;
+    --amber-dim: rgba(245, 158, 11, 0.16);
+    --cyan: #22d3ee;
+    --cyan-dim: rgba(34, 211, 238, 0.14);
+    --green: #22c55e;
+    --green-dim: rgba(34, 197, 94, 0.15);
+    --red: #ef4444;
+    --red-dim: rgba(239, 68, 68, 0.16);
+    --radius: 8px;
+    --mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 12px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #canvas-wrap {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    cursor: grab;
+  }
+  #canvas-wrap.dragging-cam { cursor: grabbing; }
+  #canvas-wrap.mode-build { cursor: crosshair; }
+  #canvas-wrap.mode-demolish { cursor: not-allowed; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Floating 3D Export Popups */
+  #popup-layer {
+    position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5;
+  }
+  .float-pop {
+    position: absolute;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    color: #4ade80; text-shadow: 0 1px 6px rgba(0,0,0,0.85);
+    background: rgba(10, 18, 16, 0.72);
+    border: 1px solid rgba(34, 197, 94, 0.45);
+    padding: 2px 6px; border-radius: 4px;
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+    animation: popRise 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes popRise {
+    0% { opacity: 0; transform: translate(-50%, -20%) scale(0.85); }
+    15% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    80% { opacity: 1; transform: translate(-50%, -170%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -220%) scale(0.95); }
+  }
+
+  /* Top Telemetry Bar */
+  #topbar {
+    position: fixed; top: 10px; left: 10px; right: 10px; z-index: 20;
+    height: 46px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  .bar-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand {
+    display: flex; align-items: center; gap: 8px;
+    padding-right: 10px; border-right: 1px solid var(--border);
+  }
+  .brand-mark {
+    width: 24px; height: 24px; border-radius: 6px;
+    background: linear-gradient(135deg, #f59e0b, #b45309);
+    display: grid; place-items: center;
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
+    flex-shrink: 0;
+  }
+  .brand-title { font-weight: 800; letter-spacing: 0.08em; font-size: 12px; color: #f8fafc; line-height: 1.1; }
+  .brand-sub { font-family: var(--mono); font-size: 9px; color: var(--amber); letter-spacing: 0.06em; }
+
+  /* Speed Pills */
+  .seg-ctrl {
+    display: flex; align-items: center;
+    background: rgba(8, 11, 16, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 7px; padding: 2px; gap: 2px;
+  }
+  .seg-btn {
+    background: transparent; border: none; color: var(--muted);
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    padding: 4px 7px; border-radius: 5px; cursor: pointer;
+    transition: all 0.14s ease; display: flex; align-items: center; gap: 4px;
+  }
+  .seg-btn:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+  .seg-btn.active { background: var(--amber); color: #0c1017; }
+  .seg-btn.active-cyan { background: var(--cyan); color: #081218; }
+
+  /* KPI Metrics */
+  .kpi {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 10px; border-radius: 7px;
+    background: rgba(8, 11, 16, 0.55);
+    border: 1px solid var(--border);
+  }
+  .kpi-col { display: flex; flex-direction: column; gap: 1px; }
+  .kpi-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; }
+  .kpi-val { font-family: var(--mono); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: #f8fafc; }
+  .kpi-val.green { color: #4ade80; }
+  .kpi-val.amber { color: #fbbf24; }
+  .kpi-val.red { color: #f87171; }
+  .kpi-val.cyan { color: #38bdf8; }
+
+  .power-bar-track {
+    width: 54px; height: 6px; border-radius: 3px;
+    background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 2px;
+  }
+  .power-bar-fill {
+    height: 100%; width: 50%; border-radius: 3px;
+    background: var(--green); transition: width 0.25s ease, background 0.25s ease;
+  }
+  #sparkline { width: 52px; height: 22px; display: block; }
+
+  .pill-btn {
+    height: 30px; padding: 0 9px; border-radius: 7px;
+    background: rgba(15, 22, 32, 0.85);
+    border: 1px solid var(--border); color: var(--text);
+    font-family: var(--sans); font-size: 11px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    transition: all 0.14s ease; white-space: nowrap;
+  }
+  .pill-btn:hover { background: var(--panel-hover); border-color: rgba(148,163,184,0.38); }
+  .pill-btn.active { border-color: var(--amber); background: var(--amber-dim); color: #fde68a; }
+  .pill-btn.status-ok { border-color: rgba(34,197,94,0.35); color: #86efac; }
+  .pill-btn.status-warn {
+    border-color: rgba(245,158,11,0.65); background: rgba(245,158,11,0.16); color: #fde68a;
+    animation: pulseWarn 1.8s infinite;
+  }
+  .pill-btn.status-err {
+    border-color: rgba(239,68,68,0.75); background: rgba(239,68,68,0.2); color: #fecaca;
+    animation: pulseWarn 1.1s infinite;
+  }
+  @keyframes pulseWarn {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.25); }
+    50% { box-shadow: 0 0 0 4px rgba(245,158,11,0); }
+  }
+
+  .select-compact {
+    height: 30px; padding: 0 24px 0 8px; border-radius: 7px;
+    background: rgba(15, 22, 32, 0.9) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 7px center;
+    border: 1px solid var(--border); color: var(--text);
+    font-size: 11px; font-weight: 600; cursor: pointer;
+    appearance: none; outline: none;
+  }
+  .select-compact:hover { border-color: rgba(148,163,184,0.4); }
+  .select-compact option { background: #141b25; color: #e2e8f0; }
+
+  /* Bottom Build Dock */
+  #build-dock {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    z-index: 20;
+    display: flex; align-items: center; gap: 4px;
+    background: var(--panel);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px 8px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
+  }
+  .dock-sep { width: 1px; height: 42px; background: var(--border); margin: 0 3px; flex-shrink: 0; }
+  .tool-btn {
+    position: relative;
+    width: 62px; height: 54px; flex-shrink: 0;
+    background: rgba(10, 14, 20, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 8px; color: var(--text);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    cursor: pointer; transition: all 0.14s ease;
+  }
+  .tool-btn:hover {
+    background: rgba(34, 46, 62, 0.85);
+    border-color: rgba(148, 163, 184, 0.35);
+    transform: translateY(-2px);
+  }
+  .tool-btn.active {
+    background: var(--amber-dim);
+    border-color: var(--amber);
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.25), inset 0 0 0 1px rgba(245, 158, 11, 0.25);
+  }
+  .tool-btn.demolish.active {
+    background: var(--red-dim);
+    border-color: var(--red);
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.28);
+  }
+  .tool-btn svg { width: 22px; height: 22px; }
+  .tool-name { font-size: 9.5px; font-weight: 600; color: #cbd5e1; letter-spacing: 0.01em; line-height: 1; }
+  .tool-btn.active .tool-name { color: #fef3c7; }
+  .tool-key {
+    position: absolute; top: 3px; left: 4px;
+    font-family: var(--mono); font-size: 8.5px; font-weight: 700;
+    color: var(--muted); opacity: 0.85;
+  }
+  .tool-kw {
+    position: absolute; top: 3px; right: 4px;
+    font-family: var(--mono); font-size: 8px;
+    color: #38bdf8; opacity: 0.9;
+  }
+  .tool-kw.gen { color: #4ade80; }
+
+  .action-stack {
+    display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;
+  }
+  .mini-act {
+    height: 25px; padding: 0 8px; border-radius: 6px;
+    background: rgba(10, 14, 20, 0.65);
+    border: 1px solid var(--border); color: #cbd5e1;
+    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; gap: 4px;
+    transition: all 0.12s;
+  }
+  .mini-act:hover { background: var(--panel-hover); border-color: rgba(148,163,184,0.4); color: #fff; }
+  .mini-act.active { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
+
+  /* Right Inspector Panel */
+  #inspector {
+    position: fixed; top: 66px; right: 12px; width: 282px; z-index: 20;
+    background: var(--panel);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+    transition: transform 0.18s ease, opacity 0.18s ease;
+    max-height: calc(100vh - 180px);
+    display: flex; flex-direction: column;
+  }
+  #inspector.hidden { opacity: 0; pointer-events: none; transform: translateX(18px); }
+  .panel-head {
+    padding: 10px 12px;
+    background: rgba(8, 12, 18, 0.65);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .panel-title-wrap { display: flex; flex-direction: column; gap: 2px; }
+  .panel-title { font-size: 13px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px; }
+  .panel-coord { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .close-btn {
+    width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer; font-size: 14px;
+    display: grid; place-items: center;
+  }
+  .close-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .panel-body { padding: 11px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+
+  .state-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 7px; border-radius: 99px;
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em;
+  }
+  .state-badge .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .st-running { background: var(--green-dim); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
+  .st-running .dot { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+  .st-idle { background: var(--cyan-dim); color: #7dd3fc; border: 1px solid rgba(34,211,238,0.3); }
+  .st-idle .dot { background: #38bdf8; }
+  .st-blocked { background: var(--amber-dim); color: #fde68a; border: 1px solid rgba(245,158,11,0.45); }
+  .st-blocked .dot { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+  .st-error { background: var(--red-dim); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); }
+  .st-error .dot { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stat-box {
+    background: rgba(8, 12, 18, 0.55); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 8px;
+  }
+  .stat-box-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .stat-box-val { font-family: var(--mono); font-size: 12px; font-weight: 700; color: #f1f5f9; margin-top: 2px; }
+
+  .prog-track {
+    height: 7px; border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #fbbf24); transition: width 0.08s linear; }
+
+  .sec-lbl {
+    font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+    color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .ctrl-card {
+    background: rgba(8, 12, 18, 0.45); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 9px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .insp-select {
+    width: 100%; height: 28px; padding: 0 8px; border-radius: 6px;
+    background: #0d131d; border: 1px solid rgba(148,163,184,0.28);
+    color: var(--text); font-size: 11px; font-weight: 600; outline: none; cursor: pointer;
+  }
+  .insp-select:focus { border-color: var(--amber); }
+  .insp-range { width: 100%; accent-color: var(--amber); cursor: pointer; }
+
+  .tier-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .tier-btn {
+    padding: 5px 4px; border-radius: 6px;
+    background: rgba(15, 22, 32, 0.7); border: 1px solid var(--border);
+    color: var(--muted); font-family: var(--mono); font-size: 10px; font-weight: 600;
+    cursor: pointer; text-align: center; transition: all 0.12s;
+  }
+  .tier-btn:hover { color: #fff; border-color: rgba(148,163,184,0.4); }
+  .tier-btn.active { background: var(--amber-dim); border-color: var(--amber); color: #fef3c7; }
+
+  .buf-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 11px; padding: 4px 6px; border-radius: 5px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);
+  }
+  .item-dot {
+    width: 9px; height: 9px; border-radius: 3px; display: inline-block; flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.25);
+  }
+  .buf-pips { display: flex; gap: 3px; }
+  .buf-pip {
+    width: 10px; height: 6px; border-radius: 2px;
+    background: rgba(255,255,255,0.1);
+  }
+  .buf-pip.filled { background: #22c55e; box-shadow: 0 0 5px rgba(34,197,94,0.5); }
+
+  .insp-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-top: 2px; }
+  .insp-act-btn {
+    padding: 6px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 600;
+    background: rgba(18, 25, 36, 0.9); border: 1px solid var(--border); color: var(--text);
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+    transition: all 0.12s;
+  }
+  .insp-act-btn:hover { background: var(--panel-hover); border-color: rgba(148,163,184,0.45); }
+  .insp-act-btn.danger:hover { background: var(--red-dim); border-color: var(--red); color: #fecaca; }
+
+  /* Left Collapsible Stats & Guide Drawer */
+  #stats-drawer {
+    position: fixed; top: 66px; left: 12px; width: 274px; z-index: 20;
+    background: var(--panel);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+    max-height: calc(100vh - 224px);
+    display: flex; flex-direction: column; overflow: hidden;
+    transition: transform 0.18s ease, opacity 0.18s ease;
+  }
+  #stats-drawer.hidden { opacity: 0; pointer-events: none; transform: translateX(-18px); }
+  .stats-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .stats-table th {
+    text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); padding: 3px 4px; border-bottom: 1px solid var(--border);
+  }
+  .stats-table td { padding: 4px 4px; border-bottom: 1px solid rgba(255,255,255,0.04); font-variant-numeric: tabular-nums; }
+  .stats-table td.num { text-align: right; font-family: var(--mono); font-size: 10.5px; }
+
+  .recipe-line {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10.5px; padding: 3px 0; color: #cbd5e1;
+    border-bottom: 1px dashed rgba(255,255,255,0.06);
+  }
+  .recipe-line:last-child { border-bottom: none; }
+  .recipe-arrow { color: var(--amber); font-family: var(--mono); margin: 0 4px; }
+
+  /* Bottom-Left Compact Camera & Hint Strip */
+  #cam-strip {
+    position: fixed; bottom: 84px; left: 12px; z-index: 15;
+    display: flex; flex-direction: column; gap: 5px;
+    pointer-events: auto;
+  }
+  .cam-row {
+    display: flex; align-items: center; gap: 4px;
+    background: rgba(14, 19, 27, 0.78); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 7px; padding: 3px;
+  }
+  .cam-btn {
+    background: transparent; border: none; color: var(--muted);
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+    padding: 3px 6px; border-radius: 4px; cursor: pointer;
+    transition: all 0.12s;
+  }
+  .cam-btn:hover { color: #fff; background: rgba(255,255,255,0.08); }
+  .cam-btn.active { background: var(--cyan-dim); color: var(--cyan); }
+  .hint-chip {
+    font-family: var(--mono); font-size: 9.5px; color: var(--muted);
+    background: rgba(14, 19, 27, 0.72); border: 1px solid rgba(148,163,184,0.12);
+    border-radius: 6px; padding: 3px 7px; pointer-events: none;
+  }
+  .hint-chip b { color: #e2e8f0; }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%) translateY(10px);
+    z-index: 30; opacity: 0; pointer-events: none;
+    background: rgba(15, 22, 32, 0.94); border: 1px solid var(--border-strong);
+    color: #fef3c7; font-size: 11.5px; font-weight: 600;
+    padding: 6px 14px; border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    transition: all 0.2s ease;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Subtle Scrollbar */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.25); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.45); }
+
+  @media (max-width: 1120px) {
+    .brand-sub, #sparkline-wrap { display: none; }
+    .kpi { padding: 4px 7px; }
+  }
+</style>
+
+<script type="importmap">{"imports":{"three":"./studio-three/three.module.js","three/addons/":"./studio-three/addons/"}}</script>
+</head>
+<body>
+
+<div id="canvas-wrap"></div>
+<div id="popup-layer"></div>
+
+<!-- Top Industrial Management Bar -->
+<header id="topbar">
+  <div class="bar-group">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#0c1017" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">NEXUS WORKS</div>
+        <div class="brand-sub">AUTOMATED PLANT SIM</div>
+      </div>
+    </div>
+
+    <div class="seg-ctrl" id="speed-ctrl" title="Simulation Speed (Space to Pause)">
+      <button class="seg-btn" data-speed="0" title="Pause (Space)">&#9208;</button>
+      <button class="seg-btn" data-speed="0.5">0.5&times;</button>
+      <button class="seg-btn active" data-speed="1">1&times;</button>
+      <button class="seg-btn" data-speed="2">2&times;</button>
+      <button class="seg-btn" data-speed="4">4&times;</button>
+    </div>
+
+    <div class="kpi" title="Factory Electrical Grid Demand vs Capacity">
+      <div class="kpi-col">
+        <div class="kpi-label">Power Grid</div>
+        <div class="kpi-val" id="kpi-power">0 / 0 kW</div>
+      </div>
+      <div>
+        <div class="kpi-val" style="font-size:10px; text-align:right" id="kpi-eff">100%</div>
+        <div class="power-bar-track"><div class="power-bar-fill" id="power-bar"></div></div>
+      </div>
+    </div>
+
+    <div class="kpi" title="Finished Products & Crates Manufactured per Minute">
+      <div class="kpi-col">
+        <div class="kpi-label">Output</div>
+        <div class="kpi-val cyan" id="kpi-rate">0.0 /m</div>
+      </div>
+      <div id="sparkline-wrap">
+        <svg id="sparkline" viewBox="0 0 52 22" preserveAspectRatio="none">
+          <polyline id="spark-poly" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linejoin="round" points="0,20 52,20"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="kpi" title="Shipped Crates & Cumulative Revenue">
+      <div class="kpi-col">
+        <div class="kpi-label">Shipped</div>
+        <div class="kpi-val green" id="kpi-shipped">0 &bull; $0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bar-group">
+    <button class="pill-btn status-ok" id="btn-bottleneck" title="Click to focus camera on any bottlenecked machine">
+      <span id="bn-dot">&#9679;</span> <span id="bn-text">FLOW OPTIMAL</span>
+    </button>
+
+    <select class="select-compact" id="preset-select" title="Load Factory Layout Preset">
+      <option value="default">Layout: Mecha &amp; Servo Plant</option>
+      <option value="sorting_hub">Layout: Dual Sorting Complex</option>
+      <option value="sandbox">Layout: Empty Factory Floor</option>
+    </select>
+
+    <button class="pill-btn" id="btn-stats" title="Toggle Production & Power Analytics">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+      Stats
+    </button>
+
+    <button class="pill-btn" id="btn-audio" title="Toggle Procedural Factory Audio">
+      <svg id="ico-audio" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+    </button>
+  </div>
+</header>
+
+<!-- Left Collapsible Production Analytics Drawer -->
+<aside id="stats-drawer" class="hidden">
+  <div class="panel-head">
+    <div class="panel-title-wrap">
+      <div class="panel-title">Plant Analytics</div>
+      <div class="panel-coord" id="stats-meta">60 FPS &bull; 0 Machines &bull; 0 Items</div>
+    </div>
+    <button class="close-btn" id="btn-close-stats">&times;</button>
+  </div>
+  <div class="panel-body">
+    <div class="ctrl-card">
+      <div class="sec-lbl"><span>Production Flow (60s Rolling)</span><span>/min</span></div>
+      <table class="stats-table">
+        <thead><tr><th>Item</th><th class="num">Prod</th><th class="num">Used</th><th class="num">Ship</th></tr></thead>
+        <tbody id="stats-prod-body"></tbody>
+      </table>
+    </div>
+
+    <div class="ctrl-card">
+      <div class="sec-lbl"><span>Power Grid Breakdown</span><span id="stats-kw-sum">0 kW</span></div>
+      <table class="stats-table">
+        <thead><tr><th>Machine Class</th><th class="num">Qty</th><th class="num">Load</th></tr></thead>
+        <tbody id="stats-power-body"></tbody>
+      </table>
+    </div>
+
+    <div class="ctrl-card">
+      <div class="sec-lbl"><span>Manufacturing Recipes</span></div>
+      <div class="recipe-line"><span>Press: Iron / Copper / Polymer</span><span class="recipe-arrow">&rarr;</span><span>Plate / Coil / Case</span></div>
+      <div class="recipe-line"><span>Assembler: Plate + Coil</span><span class="recipe-arrow">&rarr;</span><span>Servo Core</span></div>
+      <div class="recipe-line"><span>Assembler: Coil + Case</span><span class="recipe-arrow">&rarr;</span><span>Control Unit</span></div>
+      <div class="recipe-line"><span>Assembler: Servo + Case</span><span class="recipe-arrow">&rarr;</span><span>Mecha Module</span></div>
+      <div class="recipe-line"><span>Packager: Finished Unit</span><span class="recipe-arrow">&rarr;</span><span>Shipping Crate</span></div>
+    </div>
+  </div>
+</aside>
+
+<!-- Right Selected Machine Inspector -->
+<aside id="inspector" class="hidden">
+  <div class="panel-head">
+    <div class="panel-title-wrap">
+      <div class="panel-title" id="insp-title">Machine</div>
+      <div class="panel-coord" id="insp-coord">Tile (0, 0) &bull; East</div>
+    </div>
+    <button class="close-btn" id="btn-close-insp">&times;</button>
+  </div>
+  <div class="panel-body" id="insp-body"></div>
+</aside>
+
+<!-- Bottom-Left Camera Controls & Hints -->
+<div id="cam-strip">
+  <div class="cam-row">
+    <button class="cam-btn" data-cam="iso1" title="Isometric South-East">ISO SE</button>
+    <button class="cam-btn" data-cam="iso2" title="Isometric South-West">ISO SW</button>
+    <button class="cam-btn" data-cam="top" title="Top-Down Blueprint View">TOP</button>
+    <button class="cam-btn active" id="btn-proj" title="Toggle Isometric Perspective vs Orthographic">PERSP</button>
+  </div>
+  <div class="hint-chip" id="mode-hint"><b>L-Drag</b> Orbit &bull; <b>R-Drag</b> Pan &bull; <b>Click</b> Inspect</div>
+</div>
+
+<!-- Bottom Construction Dock -->
+<nav id="build-dock"></nav>
+
+<!-- Toast Notification -->
+<div id="toast"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* =========================================================================
+   1. CONFIGURATION, CATALOGS & RECIPES
+   ========================================================================= */
+const GRID_W = 18;
+const GRID_H = 14;
+const TILE = 2.0;
+const BASE_POWER_KW = 120;
+const GEN_POWER_KW = 150;
+const MIN_BELT_SPACING = 0.46;
+
+// Direction index: 0:+X (East), 1:+Z (South), 2:-X (West), 3:-Z (North)
+const DIRS = [
+  { dx: 1, dz: 0, name: 'East (+X)' },
+  { dx: 0, dz: 1, name: 'South (+Z)' },
+  { dx: -1, dz: 0, name: 'West (-X)' },
+  { dx: 0, dz: -1, name: 'North (-Z)' },
+];
+
+const ITEMS = {
+  iron_ore:      { name: 'Iron Billet',    short: 'Iron',    color: '#8b95a5', tier: 'raw',      value: 5 },
+  copper_ore:    { name: 'Copper Billet',  short: 'Copper',  color: '#d97742', tier: 'raw',      value: 6 },
+  polymer:       { name: 'Polymer Resin',  short: 'Polymer', color: '#38bdf8', tier: 'raw',      value: 7 },
+  steel_plate:   { name: 'Steel Plate',    short: 'Plate',   color: '#cbd5e1', tier: 'part',     value: 14 },
+  copper_coil:   { name: 'Copper Coil',    short: 'Coil',    color: '#f59e0b', tier: 'part',     value: 16 },
+  housing:       { name: 'Polymer Casing', short: 'Casing',  color: '#0ea5e9', tier: 'part',     value: 18 },
+  servo_core:    { name: 'Servo Core',     short: 'Servo',   color: '#eab308', tier: 'product',  value: 48 },
+  control_unit:  { name: 'Control Unit',   short: 'Control', color: '#10b981', tier: 'product',  value: 52 },
+  mecha_module:  { name: 'Mecha Module',   short: 'Mecha',   color: '#f43f5e', tier: 'product',  value: 95 },
+  crate_servo:   { name: 'Servo Crate',    short: 'Srv Box', color: '#d97706', tier: 'packaged', value: 78 },
+  crate_control: { name: 'Control Crate',  short: 'Ctl Box', color: '#059669', tier: 'packaged', value: 86 },
+  crate_mecha:   { name: 'Mecha Crate',    short: 'Mch Box', color: '#e11d48', tier: 'packaged', value: 155 },
+  crate_parts:   { name: 'Parts Crate',    short: 'Prt Box', color: '#64748b', tier: 'packaged', value: 32 },
+};
+
+const PRESS_RECIPES = {
+  iron_ore:   { out: 'steel_plate', time: 1.45 },
+  copper_ore: { out: 'copper_coil', time: 1.45 },
+  polymer:    { out: 'housing',     time: 1.50 },
+};
+
+const ASSEMBLER_RECIPES = {
+  servo_core:   { name: 'Servo Core',   inputs: ['steel_plate', 'copper_coil'], out: 'servo_core',   time: 1.85 },
+  control_unit: { name: 'Control Unit', inputs: ['copper_coil', 'housing'],     out: 'control_unit', time: 1.85 },
+  mecha_module: { name: 'Mecha Module', inputs: ['servo_core', 'housing'],      out: 'mecha_module', time: 2.20 },
+};
+
+const PACKAGER_RECIPES = {
+  servo_core:   { out: 'crate_servo',   time: 1.65 },
+  control_unit: { out: 'crate_control', time: 1.65 },
+  mecha_module: { out: 'crate_mecha',   time: 1.80 },
+  steel_plate:  { out: 'crate_parts',   time: 1.40 },
+  copper_coil:  { out: 'crate_parts',   time: 1.40 },
+  housing:      { out: 'crate_parts',   time: 1.40 },
+};
+
+const SPEED_TIERS = [
+  { id: 0, label: '0.7x Eco',  speed: 0.7,  power: 0.65 },
+  { id: 1, label: '1.0x Std',  speed: 1.0,  power: 1.00 },
+  { id: 2, label: '1.6x Over', speed: 1.6,  power: 1.75 },
+];
+
+const MACHINE_DEFS = {
+  belt: {
+    name: 'Conveyor Belt', short: 'Belt', key: '1', power: 2,
+    desc: 'Transports materials continuously; auto-forms corners and T-merges.',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="4"/><path d="M8 12h8M13 9l3 3-3 3"/></svg>`
+  },
+  splitter: {
+    name: 'Belt Splitter', short: 'Splitter', key: '2', power: 6,
+    desc: 'Round-robin diverter distributing items evenly across connected exits.',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h7M10 12l5-6h6M10 12l5 6h6"/><path d="M18 3l3 3-3 3M18 15l3 3-3 3"/></svg>`
+  },
+  dispenser: {
+    name: 'Resource Dispenser', short: 'Dispenser', key: '3', power: 10,
+    desc: 'Automated raw-material hopper supplying Iron, Copper, or Polymer.',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16l-3 9H7L4 4z"/><path d="M9 13v5h6v-5"/><path d="M12 18v3"/></svg>`
+  },
+  press: {
+    name: 'Mechanical Press', short: 'Press', key: '4', power: 28,
+    desc: 'Hydraulic stamping press forming raw ingots into plates, coils & casings.',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M6 20V4h12v16"/><rect x="8" y="7" width="8" height="5" fill="currentColor" opacity=".35"/><path d="M12 4v3M8 16h8"/></svg>`
+  },
+  sorter: {
+    name: 'Optical Sorter', short: 'Sorter', key: '5', power: 14,
+    desc: 'Laser inspection scanner routing matching items to Left or Right lanes.',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v4M5 12h14"/><path d="M12 12l4-5M12 12l4 5"/><circle cx="12" cy="12" r="2.5"/></svg>`
+  },
+  robot_arm: {
+    name: 'Robotic Arm', short: 'Robot Arm', key: '6', power: 18,
+    desc: '6-DOF articulated arm picking items from behind and placing ahead/side.',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20h10M8 20v-4l4-7 6 2"/><circle cx="12" cy="9" r="1.8"/><path d="M18 9l3 2-2 3"/></svg>`
+  },
+  assembler: {
+    name: 'Assembly Station', short: 'Assembler', key: '7', power: 36,
+    desc: 'Dual-gantry precision cell combining two parts into finished units.',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M12 4v3M12 17v3M3 12h3M18 12h3"/></svg>`
+  },
+  packager: {
+    name: 'Packaging Station', short: 'Packager', key: '8', power: 26,
+    desc: 'Cartoning & heat-strapping unit boxing finished goods for shipping.',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>`
+  },
+  storage: {
+    name: 'Storage Warehouse', short: 'Storage', key: '9', power: 6,
+    desc: 'Pallet racking bay acting as an Export Shipping Dock or Buffer Warehouse.',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V5M20 20V5M4 9h16M4 15h16"/><rect x="7" y="10.5" width="4" height="3.5"/><rect x="13" y="10.5" width="4" height="3.5"/></svg>`
+  },
+  generator: {
+    name: 'Power Substation', short: 'Power', key: '0', power: -GEN_POWER_KW,
+    desc: `High-voltage transformer substation supplying +${GEN_POWER_KW} kW to the grid.`,
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`
+  },
+};
+
+function gridToWorld(gx, gz) {
+  return {
+    x: (gx - (GRID_W - 1) / 2) * TILE,
+    z: (gz - (GRID_H - 1) / 2) * TILE,
+  };
+}
+
+function worldToGrid(wx, wz) {
+  const gx = Math.round(wx / TILE + (GRID_W - 1) / 2);
+  const gz = Math.round(wz / TILE + (GRID_H - 1) / 2);
+  return { gx, gz };
+}
+
+function inBounds(gx, gz) {
+  return gx >= 0 && gx < GRID_W && gz >= 0 && gz < GRID_H;
+}
+
+/* =========================================================================
+   2. PROCEDURAL WEB AUDIO ENGINE (OPTIONAL / TOGGLEABLE)
+   ========================================================================= */
+class FactoryAudio {
+  constructor() {
+    this.enabled = false;
+    this.ctx = null;
+    this.lastStampAt = 0;
+  }
+  toggle() {
+    this.enabled = !this.enabled;
+    if (this.enabled && !this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    return this.enabled;
+  }
+  beep(freq = 520, dur = 0.055, vol = 0.05, type = 'triangle') {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    osc.connect(g); g.connect(this.ctx.destination);
+    osc.start(t); osc.stop(t + dur);
+  }
+  place() { this.beep(380, 0.06, 0.06, 'square'); setTimeout(() => this.beep(580, 0.05, 0.04, 'triangle'), 35); }
+  remove() { this.beep(220, 0.08, 0.05, 'sawtooth'); }
+  stamp() {
+    if (!this.enabled || !this.ctx) return;
+    const now = performance.now();
+    if (now - this.lastStampAt < 220) return;
+    this.lastStampAt = now;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(115, t);
+    osc.frequency.exponentialRampToValueAtTime(38, t + 0.11);
+    g.gain.setValueAtTime(0.07, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    osc.connect(g); g.connect(this.ctx.destination);
+    osc.start(t); osc.stop(t + 0.12);
+  }
+  ship() { this.beep(660, 0.06, 0.035, 'sine'); setTimeout(() => this.beep(880, 0.09, 0.035, 'sine'), 55); }
+}
+const sfx = new FactoryAudio();
+
+/* =========================================================================
+   3. PROCEDURAL TEXTURES & SHARED INDUSTRIAL MATERIALS
+   ========================================================================= */
+function makeCanvas(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  draw(ctx, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const TEX = {};
+function initTextures() {
+  // Industrial concrete floor tile
+  TEX.concrete = makeCanvas(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#2a323e';
+    ctx.fillRect(0, 0, w, h);
+    // Subtle speckle & aggregate
+    for (let i = 0; i < 4500; i++) {
+      const x = Math.random() * w, y = Math.random() * h;
+      const v = 35 + Math.floor(Math.random() * 26);
+      ctx.fillStyle = `rgba(${v},${v + 6},${v + 14},0.34)`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+    // Expansion joints (2x2 tiles per texture repeat)
+    ctx.strokeStyle = 'rgba(12, 16, 23, 0.62)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, w - 4, h - 4);
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+    ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.09)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(6, 6, w / 2 - 12, h / 2 - 12);
+    ctx.strokeRect(w / 2 + 6, h / 2 + 6, w / 2 - 12, h / 2 - 12);
+  });
+  TEX.concrete.wrapS = TEX.concrete.wrapT = THREE.RepeatWrapping;
+  TEX.concrete.repeat.set(GRID_W / 2, GRID_H / 2);
+  TEX.concrete.anisotropy = 8;
+
+  // Hazard yellow/black stripes
+  TEX.hazard = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#e59f16';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#181c22';
+    const stripe = 32;
+    for (let i = -h; i < w + h; i += stripe * 2) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0); ctx.lineTo(i + stripe, 0);
+      ctx.lineTo(i + stripe - h, h); ctx.lineTo(i - h, h);
+      ctx.closePath(); ctx.fill();
+    }
+  });
+  TEX.hazard.wrapS = TEX.hazard.wrapT = THREE.RepeatWrapping;
+  TEX.hazard.repeat.set(2, 1);
+
+  // Ribbed vulcanized conveyor belt rubber (3 speed-tier clones for synchronized scrolling)
+  const drawBelt = (ctx, w, h) => {
+    ctx.fillStyle = '#1b2028';
+    ctx.fillRect(0, 0, w, h);
+    // Side edge wear bands
+    ctx.fillStyle = '#252c37';
+    ctx.fillRect(0, 0, w, 18);
+    ctx.fillRect(0, h - 18, w, 18);
+    // Horizontal cleats (travel direction is +X along U)
+    for (let x = 0; x < w; x += 32) {
+      ctx.fillStyle = '#12161c';
+      ctx.fillRect(x, 12, 8, h - 24);
+      ctx.fillStyle = '#2e3745';
+      ctx.fillRect(x + 8, 12, 4, h - 24);
+    }
+    // Subtle directional chevrons in center
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.34)';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let x = 40; x < w; x += 128) {
+      ctx.beginPath();
+      ctx.moveTo(x - 18, h * 0.30);
+      ctx.lineTo(x + 12, h * 0.50);
+      ctx.lineTo(x - 18, h * 0.70);
+      ctx.stroke();
+    }
+  };
+  TEX.beltTiers = [0, 1, 2].map(() => {
+    const t = makeCanvas(256, 256, drawBelt);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  });
+
+  // Brushed stainless steel
+  TEX.brushed = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#9aa6b5';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      const a = 0.04 + Math.random() * 0.09;
+      ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(20,30,45,${a})`;
+      ctx.fillRect(0, y, w, 1);
+    }
+  });
+  TEX.brushed.wrapS = TEX.brushed.wrapT = THREE.RepeatWrapping;
+
+  // Shipping crate cardboard textures with distinct color-coded labels & strapping
+  const makeCrateTex = (accent, code) => makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#b98b59';
+    ctx.fillRect(0, 0, w, h);
+    // Subtle cardboard grain
+    for (let y = 0; y < h; y += 3) {
+      ctx.fillStyle = y % 6 === 0 ? 'rgba(90,55,20,0.08)' : 'rgba(255,235,200,0.06)';
+      ctx.fillRect(0, y, w, 2);
+    }
+    // Corner border crease
+    ctx.strokeStyle = 'rgba(72, 46, 22, 0.45)';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    // Poly strapping bands
+    ctx.fillStyle = '#1f242c';
+    ctx.fillRect(58, 0, 14, h);
+    ctx.fillRect(w - 72, 0, 14, h);
+    // Shipping label sticker
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(86, 52, 92, 118);
+    ctx.fillStyle = accent;
+    ctx.fillRect(86, 52, 92, 26);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText(code, 96, 71);
+    // Barcode
+    ctx.fillStyle = '#111827';
+    for (let bx = 94; bx < 170; bx += 6) {
+      ctx.fillRect(bx, 128, (bx % 12 === 0) ? 3 : 2, 30);
+    }
+    // Text lines
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(94, 90, 62, 6);
+    ctx.fillRect(94, 102, 48, 5);
+    ctx.fillRect(94, 112, 70, 5);
+  });
+  TEX.crateServo   = makeCrateTex('#d97706', 'SRV-01');
+  TEX.crateControl = makeCrateTex('#059669', 'CTL-02');
+  TEX.crateMecha   = makeCrateTex('#e11d48', 'MCH-X9');
+  TEX.crateParts   = makeCrateTex('#475569', 'PRT-00');
+}
+
+const MAT = {};
+function initMaterials() {
+  MAT.frameDark   = new THREE.MeshStandardMaterial({ color: 0x262e3a, roughness: 0.48, metalness: 0.65 });
+  MAT.frameMid    = new THREE.MeshStandardMaterial({ color: 0x3b4758, roughness: 0.42, metalness: 0.58 });
+  MAT.steel       = new THREE.MeshStandardMaterial({ color: 0xb6c2d1, map: TEX.brushed, roughness: 0.28, metalness: 0.85 });
+  MAT.chrome      = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.12, metalness: 0.96 });
+  MAT.amberPaint  = new THREE.MeshStandardMaterial({ color: 0xe59617, roughness: 0.36, metalness: 0.25 });
+  MAT.orangePaint = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.38, metalness: 0.22 });
+  MAT.tealPaint   = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.38, metalness: 0.30 });
+  MAT.bluePaint   = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.40, metalness: 0.30 });
+  MAT.whitePaint  = new THREE.MeshStandardMaterial({ color: 0xdbe3ee, roughness: 0.35, metalness: 0.18 });
+  MAT.hazard      = new THREE.MeshStandardMaterial({ map: TEX.hazard, roughness: 0.5, metalness: 0.12 });
+  MAT.copper      = new THREE.MeshStandardMaterial({ color: 0xd97336, roughness: 0.26, metalness: 0.88 });
+  MAT.rubber      = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.88, metalness: 0.05 });
+  MAT.glass       = new THREE.MeshStandardMaterial({
+    color: 0x8ad8f8, roughness: 0.08, metalness: 0.25,
+    transparent: true, opacity: 0.24, depthWrite: false, envMapIntensity: 1.6,
+  });
+  MAT.beltTiers   = TEX.beltTiers.map(tex => new THREE.MeshStandardMaterial({
+    map: tex, roughness: 0.78, metalness: 0.08
+  }));
+  MAT.laserBeam   = new THREE.MeshBasicMaterial({
+    color: 0x22d3ee, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  MAT.cardboard   = new THREE.MeshStandardMaterial({ color: 0xc29563, roughness: 0.82, metalness: 0.02 });
+  MAT.ceramic     = new THREE.MeshStandardMaterial({ color: 0x8a3b2c, roughness: 0.25, metalness: 0.15 });
+}
+
+/* =========================================================================
+   4. PROCEDURAL 3D ITEM MESH FACTORY (CACHED GEOMETRIES & MATERIALS)
+   ========================================================================= */
+const ITEM_GEO = {};
+const ITEM_MAT = {};
+
+function initItemAssets() {
+  ITEM_GEO.ore      = new THREE.DodecahedronGeometry(0.24, 0);
+  ITEM_GEO.copper   = new THREE.CylinderGeometry(0.20, 0.22, 0.24, 6);
+  ITEM_GEO.polymer  = new THREE.BoxGeometry(0.36, 0.24, 0.36);
+  ITEM_GEO.plate    = new THREE.BoxGeometry(0.46, 0.07, 0.38);
+  ITEM_GEO.rib      = new THREE.BoxGeometry(0.32, 0.04, 0.10);
+  ITEM_GEO.coilCore = new THREE.CylinderGeometry(0.11, 0.11, 0.28, 12);
+  ITEM_GEO.coilRing = new THREE.TorusGeometry(0.16, 0.065, 8, 16);
+  ITEM_GEO.caseBase = new THREE.BoxGeometry(0.42, 0.22, 0.36);
+  ITEM_GEO.caseTop  = new THREE.BoxGeometry(0.30, 0.07, 0.24);
+  ITEM_GEO.servoCyl = new THREE.CylinderGeometry(0.16, 0.16, 0.38, 14);
+  ITEM_GEO.servoShf = new THREE.CylinderGeometry(0.05, 0.05, 0.18, 10);
+  ITEM_GEO.ctrlBody = new THREE.BoxGeometry(0.42, 0.16, 0.36);
+  ITEM_GEO.ctrlFin  = new THREE.BoxGeometry(0.30, 0.09, 0.22);
+  ITEM_GEO.mchBody  = new THREE.BoxGeometry(0.36, 0.32, 0.36);
+  ITEM_GEO.mchPod   = new THREE.CylinderGeometry(0.10, 0.12, 0.36, 10);
+  ITEM_GEO.mchCore  = new THREE.OctahedronGeometry(0.12, 0);
+  ITEM_GEO.crate    = new THREE.BoxGeometry(0.52, 0.44, 0.52);
+
+  ITEM_MAT.iron     = new THREE.MeshStandardMaterial({ color: 0x647082, roughness: 0.48, metalness: 0.78 });
+  ITEM_MAT.copper   = new THREE.MeshStandardMaterial({ color: 0xd97336, roughness: 0.30, metalness: 0.85 });
+  ITEM_MAT.polymer  = new THREE.MeshStandardMaterial({ color: 0x22b8f0, roughness: 0.22, metalness: 0.08 });
+  ITEM_MAT.plate    = new THREE.MeshStandardMaterial({ color: 0xd0d9e6, roughness: 0.26, metalness: 0.90 });
+  ITEM_MAT.housing  = new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.32, metalness: 0.25 });
+  ITEM_MAT.servoYel = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.35 });
+  ITEM_MAT.ctrlGrn  = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.35, metalness: 0.30 });
+  ITEM_MAT.mechaRed = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.28, metalness: 0.45 });
+  ITEM_MAT.glowCyan = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x06b6d4, emissiveIntensity: 1.4, roughness: 0.2 });
+  ITEM_MAT.glowGrn  = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 1.2, roughness: 0.2 });
+  ITEM_MAT.crateServo   = new THREE.MeshStandardMaterial({ map: TEX.crateServo,   roughness: 0.75, metalness: 0.05 });
+  ITEM_MAT.crateControl = new THREE.MeshStandardMaterial({ map: TEX.crateControl, roughness: 0.75, metalness: 0.05 });
+  ITEM_MAT.crateMecha   = new THREE.MeshStandardMaterial({ map: TEX.crateMecha,   roughness: 0.75, metalness: 0.05 });
+  ITEM_MAT.crateParts   = new THREE.MeshStandardMaterial({ map: TEX.crateParts,   roughness: 0.75, metalness: 0.05 });
+}
+
+function createItemMesh(type) {
+  const g = new THREE.Group();
+  const add = (geo, mat, y = 0, x = 0, z = 0, rx = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, 0, rz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+  switch (type) {
+    case 'iron_ore':
+      add(ITEM_GEO.ore, ITEM_MAT.iron, 0.20, 0, 0, 0.2, 0.3).scale.set(1.15, 0.85, 0.95);
+      break;
+    case 'copper_ore':
+      add(ITEM_GEO.copper, ITEM_MAT.copper, 0.13);
+      break;
+    case 'polymer':
+      add(ITEM_GEO.polymer, ITEM_MAT.polymer, 0.13);
+      add(ITEM_GEO.rib, ITEM_MAT.plate, 0.25);
+      break;
+    case 'steel_plate':
+      add(ITEM_GEO.plate, ITEM_MAT.plate, 0.045);
+      add(ITEM_GEO.rib, MAT.frameMid, 0.09);
+      break;
+    case 'copper_coil':
+      add(ITEM_GEO.coilCore, MAT.frameDark, 0.15);
+      add(ITEM_GEO.coilRing, ITEM_MAT.copper, 0.10, 0, 0, Math.PI / 2);
+      add(ITEM_GEO.coilRing, ITEM_MAT.copper, 0.20, 0, 0, Math.PI / 2);
+      break;
+    case 'housing':
+      add(ITEM_GEO.caseBase, ITEM_MAT.housing, 0.12);
+      add(ITEM_GEO.caseTop, ITEM_MAT.polymer, 0.24);
+      break;
+    case 'servo_core':
+      add(ITEM_GEO.servoCyl, ITEM_MAT.plate, 0.18, 0, 0, 0, Math.PI / 2);
+      add(ITEM_GEO.coilRing, ITEM_MAT.copper, 0.18, 0, 0, 0, Math.PI / 2);
+      add(ITEM_GEO.caseTop, ITEM_MAT.servoYel, 0.30).scale.set(0.75, 0.7, 0.8);
+      add(ITEM_GEO.servoShf, MAT.chrome, 0.18, 0.26, 0, 0, Math.PI / 2);
+      break;
+    case 'control_unit':
+      add(ITEM_GEO.ctrlBody, ITEM_MAT.ctrlGrn, 0.09);
+      add(ITEM_GEO.ctrlFin, MAT.frameDark, 0.20);
+      add(ITEM_GEO.mchCore, ITEM_MAT.glowGrn, 0.25, 0.10, 0).scale.set(0.55, 0.35, 0.55);
+      break;
+    case 'mecha_module':
+      add(ITEM_GEO.mchBody, ITEM_MAT.mechaRed, 0.18);
+      add(ITEM_GEO.mchPod, ITEM_MAT.plate, 0.19, 0, 0.19);
+      add(ITEM_GEO.mchPod, ITEM_MAT.plate, 0.19, 0, -0.19);
+      add(ITEM_GEO.mchCore, ITEM_MAT.glowCyan, 0.38);
+      break;
+    case 'crate_servo':
+      add(ITEM_GEO.crate, ITEM_MAT.crateServo, 0.22);
+      break;
+    case 'crate_control':
+      add(ITEM_GEO.crate, ITEM_MAT.crateControl, 0.22);
+      break;
+    case 'crate_mecha':
+      add(ITEM_GEO.crate, ITEM_MAT.crateMecha, 0.22);
+      break;
+    default:
+      add(ITEM_GEO.crate, ITEM_MAT.crateParts, 0.22);
+      break;
+  }
+  return g;
+}
+
+/* =========================================================================
+   5. THREE.JS SCENE, LIGHTING, ENVIRONMENT & INDUSTRIAL FACILITY
+   ========================================================================= */
+const wrap = document.getElementById('canvas-wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.20;
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f141c);
+scene.fog = new THREE.FogExp2(0x0f141c, 0.0085);
+
+// Procedural Industrial Studio Environment Map (crisp reflections on chrome/copper/steel)
+function buildIndustrialEnvMap() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x161d28);
+
+  const panelMatCool = new THREE.MeshBasicMaterial({ color: 0xe6f2ff });
+  const panelMatWarm = new THREE.MeshBasicMaterial({ color: 0xffd29d });
+  const panelMatCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  // Overhead factory skylight strips
+  for (let i = -1; i <= 1; i++) {
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), panelMatCool);
+    strip.position.set(0, 8, i * 5);
+    strip.rotation.x = Math.PI / 2;
+    envScene.add(strip);
+  }
+  // Warm side bounce + cool rim strip
+  const warmSide = new THREE.Mesh(new THREE.PlaneGeometry(12, 5), panelMatWarm);
+  warmSide.position.set(10, 3, 2);
+  warmSide.rotation.y = -Math.PI / 2;
+  envScene.add(warmSide);
+
+  const coolSide = new THREE.Mesh(new THREE.PlaneGeometry(12, 4), panelMatCyan);
+  coolSide.position.set(-10, 3, -4);
+  coolSide.rotation.y = Math.PI / 2;
+  envScene.add(coolSide);
+
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt.texture;
+}
+scene.environment = buildIndustrialEnvMap();
+
+// Dual Isometric Cameras (Polished Low-FOV Perspective & True Orthographic)
+let isOrtho = false;
+const aspect = window.innerWidth / window.innerHeight;
+const perspCam = new THREE.PerspectiveCamera(32, aspect, 0.5, 220);
+perspCam.position.set(27, 25, 29);
+
+const orthoHalfH = 14.5;
+const orthoCam = new THREE.OrthographicCamera(
+  -orthoHalfH * aspect, orthoHalfH * aspect, orthoHalfH, -orthoHalfH, -100, 220
+);
+orthoCam.position.copy(perspCam.position);
+
+let activeCam = perspCam;
+
+const controls = new OrbitControls(activeCam, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 0.5, 0.5);
+controls.minPolarAngle = 0.18;
+controls.maxPolarAngle = Math.PI / 2.22;
+controls.minDistance = 12;
+controls.maxDistance = 78;
+controls.update();
+
+// Lighting Setup
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1a2230, 0.65);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(0xfff4e2, 2.25);
+keyLight.position.set(22, 34, 18);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.left = -24;
+keyLight.shadow.camera.right = 24;
+keyLight.shadow.camera.top = 20;
+keyLight.shadow.camera.bottom = -20;
+keyLight.shadow.camera.near = 6;
+keyLight.shadow.camera.far = 90;
+keyLight.shadow.bias = -0.0004;
+keyLight.shadow.normalBias = 0.025;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.78);
+rimLight.position.set(-22, 18, -20);
+scene.add(rimLight);
+
+const fillLight = new THREE.DirectionalLight(0xfbbf24, 0.30);
+fillLight.position.set(-14, 10, 22);
+scene.add(fillLight);
+
+// Initialize textures & materials now
+initTextures();
+initMaterials();
+initItemAssets();
+
+// Build Industrial Facility Environment
+let gridOverlay;
+function buildFactoryFacility() {
+  const fac = new THREE.Group();
+  const fw = GRID_W * TILE;
+  const fh = GRID_H * TILE;
+
+  // Main playable concrete floor slab
+  const slabGeo = new THREE.BoxGeometry(fw + 4.4, 1.0, fh + 4.4);
+  const slabMat = new THREE.MeshStandardMaterial({
+    map: TEX.concrete, roughness: 0.72, metalness: 0.12
+  });
+  const slab = new THREE.Mesh(slabGeo, slabMat);
+  slab.position.set(0, -0.5, 0);
+  slab.receiveShadow = true;
+  fac.add(slab);
+
+  // Outer foundation steel plinth skirt
+  const skirt = new THREE.Mesh(
+    new THREE.BoxGeometry(fw + 5.0, 0.6, fh + 5.0),
+    MAT.frameDark
+  );
+  skirt.position.set(0, -0.78, 0);
+  fac.add(skirt);
+
+  // Extended dark studio sub-floor
+  const subFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(240, 240),
+    new THREE.MeshStandardMaterial({ color: 0x0c1017, roughness: 0.92, metalness: 0.1 })
+  );
+  subFloor.rotation.x = -Math.PI / 2;
+  subFloor.position.y = -1.08;
+  fac.add(subFloor);
+
+  // Safety hazard border strips outlining the buildable 18x14 zone
+  const bw = 0.24;
+  const borderMat = new THREE.MeshStandardMaterial({ map: TEX.hazard, roughness: 0.55, metalness: 0.1 });
+  const mkBorder = (w, d, x, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.025, d), borderMat);
+    m.position.set(x, 0.014, z);
+    m.receiveShadow = true;
+    fac.add(m);
+  };
+  mkBorder(fw + bw * 2, bw, 0, -fh / 2 - bw / 2);
+  mkBorder(fw + bw * 2, bw, 0,  fh / 2 + bw / 2);
+  mkBorder(bw, fh, -fw / 2 - bw / 2, 0);
+  mkBorder(bw, fh,  fw / 2 + bw / 2, 0);
+
+  // Recessed floor drain grates along North and South aprons
+  const grateMat = new THREE.MeshStandardMaterial({ color: 0x1a212b, roughness: 0.5, metalness: 0.7 });
+  for (let gx = -fw / 2 + 2; gx <= fw / 2 - 2; gx += 6) {
+    for (const side of [-1, 1]) {
+      const g = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.02, 0.42), grateMat);
+      g.position.set(gx, 0.012, side * (fh / 2 + 1.15));
+      fac.add(g);
+    }
+  }
+
+  // Structural corner steel I-beam columns (cutaway diorama height so camera stays unobstructed)
+  const colPositions = [
+    [-fw / 2 - 1.5, -fh / 2 - 1.5],
+    [ fw / 2 + 1.5, -fh / 2 - 1.5],
+    [-fw / 2 - 1.5,  fh / 2 + 1.5],
+    [ fw / 2 + 1.5,  fh / 2 + 1.5],
+    [0, -fh / 2 - 1.5],
+  ];
+  const ledStripMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.2, roughness: 0.3
+  });
+  for (const [cx, cz] of colPositions) {
+    const col = new THREE.Group();
+    col.position.set(cx, 0, cz);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.25, 0.95), MAT.hazard);
+    base.position.y = 0.125;
+    base.castShadow = true; base.receiveShadow = true;
+    col.add(base);
+    const pillarH = cz < 0 ? 4.4 : 1.5; // Taller back columns, low front bollards for clean isometric sightlines
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.52, pillarH, 0.52), MAT.frameDark);
+    beam.position.y = 0.25 + pillarH / 2;
+    beam.castShadow = true;
+    col.add(beam);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.66), MAT.amberPaint);
+    cap.position.y = 0.25 + pillarH;
+    col.add(cap);
+    if (cz < 0) {
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.2, 0.08), ledStripMat);
+      led.position.set(0, 2.4, 0.27);
+      col.add(led);
+    }
+    fac.add(col);
+  }
+
+  // Rear structural gantry truss beam spanning the North wall (pure architectural framing!)
+  const trussY = 4.65;
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(fw + 3.6, 0.22, 0.34), MAT.frameDark);
+  topRail.position.set(0, trussY, -fh / 2 - 1.5);
+  topRail.castShadow = true;
+  fac.add(topRail);
+  const botRail = new THREE.Mesh(new THREE.BoxGeometry(fw + 3.6, 0.16, 0.28), MAT.amberPaint);
+  botRail.position.set(0, trussY - 0.52, -fh / 2 - 1.5);
+  fac.add(botRail);
+  for (let x = -fw / 2 - 1.0; x <= fw / 2 + 1.0; x += 2.4) {
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.56, 0.12), MAT.frameMid);
+    strut.position.set(x, trussY - 0.26, -fh / 2 - 1.5);
+    fac.add(strut);
+  }
+  // Overhead industrial LED light fixtures mounted along the gantry beam
+  const fixtureGlow = new THREE.MeshStandardMaterial({ color: 0xf0f9ff, emissive: 0xbae6fd, emissiveIntensity: 1.6 });
+  for (let x = -fw / 2 + 4; x <= fw / 2 - 4; x += 7) {
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.42), MAT.frameDark);
+    housing.position.set(x, trussY - 0.62, -fh / 2 - 1.3);
+    fac.add(housing);
+    const tube = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.05, 0.22), fixtureGlow);
+    tube.position.set(x, trussY - 0.70, -fh / 2 - 1.3);
+    fac.add(tube);
+  }
+
+  // Painted industrial floor zone stenciling along South apron
+  const zoneTex = makeCanvas(2048, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.52)';
+    ctx.font = '700 32px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SECTOR A  •  RAW INTAKE', w * 0.165, h * 0.5);
+    ctx.fillText('SECTOR B  •  STAMPING & ASSEMBLY', w * 0.500, h * 0.5);
+    ctx.fillText('SECTOR C  •  PACKAGING & DISPATCH', w * 0.835, h * 0.5);
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.30)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([14, 12]);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.333, 24); ctx.lineTo(w * 0.333, h - 24);
+    ctx.moveTo(w * 0.667, 24); ctx.lineTo(w * 0.667, h - 24);
+    ctx.stroke();
+  });
+  zoneTex.anisotropy = 8;
+  const zonePlate = new THREE.Mesh(
+    new THREE.PlaneGeometry(fw, 1.85),
+    new THREE.MeshBasicMaterial({ map: zoneTex, transparent: true, depthWrite: false })
+  );
+  zonePlate.rotation.x = -Math.PI / 2;
+  zonePlate.position.set(0, 0.025, fh / 2 + 1.24);
+  fac.add(zonePlate);
+
+  // Construction Grid Overlay
+  const gridPoints = [];
+  for (let x = 0; x <= GRID_W; x++) {
+    const wx = -fw / 2 + x * TILE;
+    gridPoints.push(wx, 0.022, -fh / 2, wx, 0.022, fh / 2);
+  }
+  for (let z = 0; z <= GRID_H; z++) {
+    const wz = -fh / 2 + z * TILE;
+    gridPoints.push(-fw / 2, 0.022, wz, fw / 2, 0.022, wz);
+  }
+  const gridGeo = new THREE.BufferGeometry();
+  gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3));
+  const gridMat = new THREE.LineBasicMaterial({
+    color: 0x38bdf8, transparent: true, opacity: 0.11, depthWrite: false
+  });
+  gridOverlay = new THREE.LineSegments(gridGeo, gridMat);
+  fac.add(gridOverlay);
+
+  scene.add(fac);
+}
+buildFactoryFacility();
+
+/* =========================================================================
+   6. POOLED INDUSTRIAL PARTICLE SYSTEM (SPARKS, WELDING FLASHES, PUFFS)
+   ========================================================================= */
+const MAX_PARTICLES = 240;
+class ParticleSystem {
+  constructor() {
+    this.particles = [];
+    this.geo = new THREE.BoxGeometry(0.075, 0.075, 0.075);
+    this.mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.mesh = new THREE.InstancedMesh(this.geo, this.mat, MAX_PARTICLES);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.dummy = new THREE.Object3D();
+    this.col = new THREE.Color();
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      this.particles.push({ active: false, x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1, scale: 1 });
+      this.dummy.position.set(0, -50, 0);
+      this.dummy.scale.setScalar(0.001);
+      this.dummy.updateMatrix();
+      this.mesh.setMatrixAt(i, this.dummy.matrix);
+      this.mesh.setColorAt(i, this.col.setHex(0xffffff));
+    }
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+  }
+  emit(x, y, z, count, hexColor, speed = 2.6, upBias = 2.2, life = 0.45, scale = 1.0) {
+    let spawned = 0;
+    for (let i = 0; i < MAX_PARTICLES && spawned < count; i++) {
+      const p = this.particles[i];
+      if (!p.active) {
+        p.active = true;
+        p.x = x + (Math.random() - 0.5) * 0.25;
+        p.y = y + (Math.random() - 0.5) * 0.15;
+        p.z = z + (Math.random() - 0.5) * 0.25;
+        const a = Math.random() * Math.PI * 2;
+        const r = (0.35 + Math.random() * 0.65) * speed;
+        p.vx = Math.cos(a) * r;
+        p.vz = Math.sin(a) * r;
+        p.vy = upBias * (0.5 + Math.random() * 0.8);
+        p.life = life * (0.7 + Math.random() * 0.6);
+        p.maxLife = p.life;
+        p.scale = scale;
+        this.col.setHex(hexColor);
+        this.mesh.setColorAt(i, this.col);
+        spawned++;
+      }
+    }
+    if (spawned > 0 && this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+  update(dt) {
+    let dirty = false;
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const p = this.particles[i];
+      if (!p.active) continue;
+      dirty = true;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        this.dummy.position.set(0, -50, 0);
+        this.dummy.scale.setScalar(0.001);
+        this.dummy.updateMatrix();
+        this.mesh.setMatrixAt(i, this.dummy.matrix);
+        continue;
+      }
+      p.vy -= 9.5 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      if (p.y < 0.05) { p.y = 0.05; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; }
+      const s = p.scale * (p.life / p.maxLife);
+      this.dummy.position.set(p.x, p.y, p.z);
+      this.dummy.scale.setScalar(Math.max(0.01, s));
+      this.dummy.rotation.set(p.life * 8, p.life * 5, 0);
+      this.dummy.updateMatrix();
+      this.mesh.setMatrixAt(i, this.dummy.matrix);
+    }
+    if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+const particles = new ParticleSystem();
+
+/* =========================================================================
+   7. PROCEDURAL 3D MACHINE MESH BUILDERS (DETAILED & ANIMATABLE)
+   ========================================================================= */
+function makeStatusTower(group, x, y, z) {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.34, 8), MAT.chrome);
+  pole.position.set(x, y + 0.17, z);
+  group.add(pole);
+  const ledMat = new THREE.MeshStandardMaterial({
+    color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.4, roughness: 0.2
+  });
+  const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.16, 10), ledMat);
+  bulb.position.set(x, y + 0.38, z);
+  group.add(bulb);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.04, 10), MAT.frameDark);
+  cap.position.set(x, y + 0.48, z);
+  group.add(cap);
+  return ledMat;
+}
+
+function addBox(parent, w, h, d, mat, x, y, z, shadow = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = shadow;
+  m.receiveShadow = shadow;
+  parent.add(m);
+  return m;
+}
+
+function addCyl(parent, rt, rb, h, seg, mat, x, y, z, rx = 0, rz = 0, shadow = true) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, 0, rz);
+  m.castShadow = shadow;
+  m.receiveShadow = shadow;
+  parent.add(m);
+  return m;
+}
+
+function buildMachineVisual(type, tier = 1) {
+  const g = new THREE.Group();
+  const parts = {};
+
+  if (type === 'belt') {
+    // 4 industrial support legs with foot pads
+    for (const sx of [-0.74, 0.74]) {
+      for (const sz of [-0.52, 0.52]) {
+        addBox(g, 0.11, 0.50, 0.11, MAT.frameDark, sx, 0.25, sz);
+        addBox(g, 0.18, 0.05, 0.18, MAT.rubber, sx, 0.025, sz, false);
+      }
+    }
+    // Chassis under-frame
+    addBox(g, 1.98, 0.14, 1.16, MAT.frameMid, 0, 0.46, 0);
+    // Moving ribbed belt surface (UV oriented so +X scrolls smoothly)
+    const beltMesh = addBox(g, 1.94, 0.08, 0.96, MAT.beltTiers[tier], 0, 0.56, 0);
+    parts.beltMesh = beltMesh;
+
+    // Rotating brushed steel end-rollers
+    parts.rollers = [];
+    for (const rx of [-0.95, 0.95]) {
+      const r = addCyl(g, 0.075, 0.075, 1.00, 12, MAT.steel, rx, 0.55, 0, Math.PI / 2);
+      parts.rollers.push(r);
+    }
+
+    // Dynamic side guard rails (left = -Z, right = +Z, back = -X)
+    parts.railLeft = new THREE.Group();
+    addBox(parts.railLeft, 1.94, 0.17, 0.08, MAT.frameDark, 0, 0.60, -0.56);
+    addBox(parts.railLeft, 1.60, 0.04, 0.03, MAT.amberPaint, 0, 0.64, -0.60, false);
+    g.add(parts.railLeft);
+
+    parts.railRight = new THREE.Group();
+    addBox(parts.railRight, 1.94, 0.17, 0.08, MAT.frameDark, 0, 0.60, 0.56);
+    addBox(parts.railRight, 1.60, 0.04, 0.03, MAT.amberPaint, 0, 0.64, 0.60, false);
+    g.add(parts.railRight);
+
+    // Optional junction merge arch (shown when T-merge detected!)
+    parts.mergeArch = new THREE.Group();
+    addBox(parts.mergeArch, 0.12, 0.72, 0.10, MAT.amberPaint, -0.15, 0.85, -0.60);
+    addBox(parts.mergeArch, 0.12, 0.72, 0.10, MAT.amberPaint, -0.15, 0.85,  0.60);
+    addBox(parts.mergeArch, 0.16, 0.10, 1.32, MAT.frameDark, -0.15, 1.24, 0);
+    parts.mergeArch.visible = false;
+    g.add(parts.mergeArch);
+
+    // Photo-eye optical sensor bracket near exit
+    addBox(g, 0.12, 0.22, 0.08, MAT.frameDark, 0.72, 0.66, 0.58);
+    const sensorMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 });
+    addBox(g, 0.06, 0.06, 0.04, sensorMat, 0.72, 0.72, 0.63, false);
+    parts.sensorLed = sensorMat;
+  }
+
+  else if (type === 'splitter') {
+    addBox(g, 1.88, 0.44, 1.88, MAT.frameDark, 0, 0.22, 0);
+    addBox(g, 1.94, 0.14, 1.00, MAT.beltTiers[tier], 0, 0.54, 0);
+    addBox(g, 1.00, 0.14, 1.94, MAT.beltTiers[tier], 0, 0.535, 0);
+    // Corner bollards & acrylic top bridge
+    for (const sx of [-0.72, 0.72]) {
+      for (const sz of [-0.72, 0.72]) {
+        addBox(g, 0.34, 0.92, 0.34, MAT.frameMid, sx, 0.68, sz);
+        addBox(g, 0.36, 0.08, 0.36, MAT.hazard, sx, 0.48, sz);
+      }
+    }
+    addBox(g, 1.65, 0.14, 1.65, MAT.frameDark, 0, 1.18, 0);
+    addBox(g, 1.12, 0.06, 1.12, MAT.glass, 0, 1.24, 0, false);
+    // Motorized central diverter paddle
+    const paddlePivot = new THREE.Group();
+    paddlePivot.position.set(-0.28, 0.80, 0);
+    addCyl(paddlePivot, 0.10, 0.10, 0.42, 10, MAT.chrome, 0, 0, 0);
+    addBox(paddlePivot, 0.66, 0.26, 0.08, MAT.amberPaint, 0.33, 0, 0);
+    g.add(paddlePivot);
+    parts.paddle = paddlePivot;
+    parts.statusLed = makeStatusTower(g, -0.72, 1.24, -0.72);
+  }
+
+  else if (type === 'dispenser') {
+    // Base frame & output ramp
+    addBox(g, 1.80, 0.16, 1.72, MAT.frameDark, 0, 0.08, 0);
+    for (const sx of [-0.68, 0.68]) {
+      for (const sz of [-0.66, 0.66]) {
+        addBox(g, 0.14, 1.25, 0.14, MAT.frameMid, sx, 0.72, sz);
+      }
+    }
+    // Output feeder chute & belt apron
+    addBox(g, 0.95, 0.14, 0.98, MAT.beltTiers[tier], 0.52, 0.54, 0);
+    addBox(g, 0.88, 0.18, 0.08, MAT.frameDark, 0.54, 0.62, -0.54);
+    addBox(g, 0.88, 0.18, 0.08, MAT.frameDark, 0.54, 0.62,  0.54);
+    // Tapered industrial hopper bin
+    const hopLower = addCyl(g, 0.68, 0.32, 0.65, 4, MAT.steel, -0.18, 1.22, 0);
+    hopLower.rotation.y = Math.PI / 4;
+    const hopUpper = addBox(g, 1.38, 0.72, 1.38, MAT.frameMid, -0.18, 1.88, 0);
+    addBox(g, 1.44, 0.16, 1.44, MAT.hazard, -0.18, 1.56, 0);
+    // Visible raw material mound inside hopper
+    const heapMat = new THREE.MeshStandardMaterial({ color: 0x8b95a5, roughness: 0.45, metalness: 0.65 });
+    const heap = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.46, 6), heapMat);
+    heap.position.set(-0.18, 2.28, 0);
+    g.add(heap);
+    parts.heapMat = heapMat;
+    // Pneumatic sliding drop gate
+    parts.gate = addBox(g, 0.08, 0.46, 0.82, MAT.amberPaint, 0.34, 0.86, 0);
+    // Rotating amber warning beacon
+    const beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.13, 0.22, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 1.4 })
+    );
+    beacon.position.set(0.52, 2.34, -0.52);
+    g.add(beacon);
+    parts.beacon = beacon;
+    parts.statusLed = makeStatusTower(g, 0.66, 1.32, 0.64);
+  }
+
+  else if (type === 'press') {
+    // Heavy cast base & through-belt bed
+    addBox(g, 1.88, 0.38, 1.84, MAT.frameDark, 0, 0.19, 0);
+    addBox(g, 1.94, 0.12, 0.94, MAT.beltTiers[tier], 0, 0.54, 0);
+    addBox(g, 0.72, 0.18, 1.18, MAT.steel, 0, 0.48, 0); // Forged anvil block
+    // 4 heavy chrome guide columns
+    for (const sx of [-0.54, 0.54]) {
+      for (const sz of [-0.68, 0.68]) {
+        addCyl(g, 0.095, 0.095, 2.05, 12, MAT.chrome, sx, 1.38, sz);
+        addBox(g, 0.26, 0.22, 0.26, MAT.frameMid, sx, 0.48, sz);
+      }
+    }
+    // Upper hydraulic crown housing
+    addBox(g, 1.48, 0.58, 1.66, MAT.amberPaint, 0, 2.38, 0);
+    addBox(g, 1.54, 0.12, 1.72, MAT.frameDark, 0, 2.08, 0);
+    // Dual top hydraulic cylinders
+    addCyl(g, 0.22, 0.24, 0.55, 14, MAT.frameDark, 0, 2.90, -0.34);
+    addCyl(g, 0.22, 0.24, 0.55, 14, MAT.frameDark, 0, 2.90,  0.34);
+    addCyl(g, 0.12, 0.12, 0.60, 12, MAT.chrome, 0, 2.98, -0.34);
+    addCyl(g, 0.12, 0.12, 0.60, 12, MAT.chrome, 0, 2.98,  0.34);
+    // Moving hydraulic ram & hazard stamping die
+    const ram = new THREE.Group();
+    ram.position.set(0, 1.68, 0); // Rest Y = 1.68, Strike Y = 0.86
+    addBox(ram, 1.24, 0.34, 1.48, MAT.frameMid, 0, 0.18, 0);
+    addBox(ram, 0.94, 0.22, 1.04, MAT.hazard, 0, -0.08, 0);
+    addBox(ram, 0.76, 0.12, 0.86, MAT.steel, 0, -0.24, 0);
+    addCyl(ram, 0.11, 0.11, 0.72, 10, MAT.chrome, 0, 0.60, -0.34);
+    addCyl(ram, 0.11, 0.11, 0.72, 10, MAT.chrome, 0, 0.60,  0.34);
+    g.add(ram);
+    parts.ram = ram;
+    // Internal work light bar
+    const workMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0.4 });
+    addBox(g, 0.90, 0.06, 0.08, workMat, 0, 2.02, 0.74, false);
+    parts.workLight = workMat;
+    parts.statusLed = makeStatusTower(g, 0.62, 2.66, 0.68);
+  }
+
+  else if (type === 'sorter') {
+    // Base chassis & cross-roller deck
+    addBox(g, 1.84, 0.42, 1.84, MAT.frameDark, 0, 0.21, 0);
+    addBox(g, 1.94, 0.12, 0.96, MAT.beltTiers[tier], 0, 0.54, 0);
+    addBox(g, 0.96, 0.12, 1.94, MAT.beltTiers[tier], 0, 0.535, 0);
+    // Stainless scanner arch spanning diagonally/cleanly over deck
+    for (const sx of [-0.62, 0.62]) {
+      for (const sz of [-0.66, 0.66]) {
+        addBox(g, 0.16, 1.18, 0.16, MAT.whitePaint, sx, 1.02, sz);
+      }
+    }
+    addBox(g, 1.44, 0.34, 1.54, MAT.whitePaint, 0, 1.66, 0);
+    addBox(g, 1.48, 0.08, 1.58, MAT.frameDark, 0, 1.48, 0);
+    // Glowing cyan optical laser curtain inside tunnel
+    const laserMat = MAT.laserBeam.clone();
+    const laser = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.92), laserMat);
+    laser.position.set(0, 1.02, 0);
+    laser.rotation.y = Math.PI / 2;
+    g.add(laser);
+    parts.laser = laser;
+    parts.laserMat = laserMat;
+    // Dual pneumatic pusher paddles (push toward -Z Left or +Z Right)
+    parts.pusherLeft = addBox(g, 0.54, 0.24, 0.10, MAT.bluePaint, 0, 0.76, 0.58);
+    parts.pusherRight = addBox(g, 0.54, 0.24, 0.10, MAT.orangePaint, 0, 0.76, -0.58);
+    // Top lane rule indicators (Left=Blue, Straight=Green, Right=Orange)
+    addBox(g, 0.28, 0.06, 0.14, new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x2563eb, emissiveIntensity: 0.9 }), 0, 1.85, -0.56, false);
+    addBox(g, 0.28, 0.06, 0.14, new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.9 }), 0, 1.85,  0.56, false);
+    addBox(g, 0.18, 0.06, 0.28, new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.9 }), 0.56, 1.85, 0, false);
+    parts.statusLed = makeStatusTower(g, -0.58, 1.82, -0.60);
+  }
+
+  else if (type === 'robot_arm') {
+    // Heavy bolted pedestal with hazard trim & directional pickup/drop floor markers
+    addCyl(g, 0.76, 0.84, 0.20, 8, MAT.hazard, 0, 0.10, 0);
+    addBox(g, 0.28, 0.04, 0.44, new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.7 }), -0.78, 0.04, 0, false);
+    addBox(g, 0.28, 0.04, 0.44, new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.7 }),  0.78, 0.04, 0, false);
+    addCyl(g, 0.56, 0.64, 0.34, 12, MAT.frameDark, 0, 0.36, 0);
+    // Rotating waist turret
+    const waist = new THREE.Group();
+    waist.position.set(0, 0.54, 0);
+    g.add(waist);
+    addCyl(waist, 0.42, 0.46, 0.34, 14, MAT.amberPaint, 0, 0.17, 0);
+    addBox(waist, 0.44, 0.36, 0.52, MAT.frameDark, -0.10, 0.40, 0);
+    // Shoulder pivot at (0, 0.50, 0) inside waist -> world Y = 1.04
+    const shoulder = new THREE.Group();
+    shoulder.position.set(0, 0.50, 0);
+    waist.add(shoulder);
+    addCyl(shoulder, 0.20, 0.20, 0.56, 12, MAT.frameMid, 0, 0, 0, Math.PI / 2);
+    // Lower arm segment (length L1 = 1.38 along local +X)
+    const L1 = 1.38;
+    addBox(shoulder, L1, 0.20, 0.14, MAT.orangePaint, L1 / 2, 0, -0.16);
+    addBox(shoulder, L1, 0.20, 0.14, MAT.orangePaint, L1 / 2, 0,  0.16);
+    addCyl(shoulder, 0.055, 0.055, 0.95, 8, MAT.chrome, 0.55, 0.16, 0, 0, Math.PI / 2);
+    // Elbow pivot at (L1, 0, 0)
+    const elbow = new THREE.Group();
+    elbow.position.set(L1, 0, 0);
+    shoulder.add(elbow);
+    addCyl(elbow, 0.17, 0.17, 0.46, 12, MAT.frameDark, 0, 0, 0, Math.PI / 2);
+    // Forearm segment (length L2 = 1.32 along local +X)
+    const L2 = 1.32;
+    addBox(elbow, L2, 0.15, 0.18, MAT.amberPaint, L2 / 2, 0, 0);
+    addBox(elbow, 0.36, 0.22, 0.24, MAT.frameMid, 0.16, 0.06, 0);
+    // Wrist pivot at (L2, 0, 0)
+    const wrist = new THREE.Group();
+    wrist.position.set(L2, 0, 0);
+    elbow.add(wrist);
+    addCyl(wrist, 0.11, 0.11, 0.20, 10, MAT.frameDark, 0, -0.08, 0);
+    addBox(wrist, 0.14, 0.08, 0.44, MAT.steel, 0, -0.20, 0);
+    // Dual parallel pneumatic gripper fingers
+    const jawL = addBox(wrist, 0.09, 0.26, 0.06, MAT.chrome, 0, -0.34, -0.18);
+    const jawR = addBox(wrist, 0.09, 0.26, 0.06, MAT.chrome, 0, -0.34,  0.18);
+    // Tool Center Point (TCP) where carried items attach!
+    const tcp = new THREE.Group();
+    tcp.position.set(0, -0.44, 0);
+    wrist.add(tcp);
+
+    parts.waist = waist;
+    parts.shoulder = shoulder;
+    parts.elbow = elbow;
+    parts.wrist = wrist;
+    parts.jawL = jawL;
+    parts.jawR = jawR;
+    parts.tcp = tcp;
+    parts.L1 = L1;
+    parts.L2 = L2;
+    parts.statusLed = makeStatusTower(g, -0.62, 0.20, -0.62);
+  }
+
+  else if (type === 'assembler') {
+    // Heavy precision workcell base
+    addBox(g, 1.92, 0.46, 1.92, MAT.frameDark, 0, 0.23, 0);
+    addBox(g, 1.94, 0.08, 1.94, MAT.tealPaint, 0, 0.48, 0);
+    // 3 input chutes + 1 output chute
+    addBox(g, 0.46, 0.14, 0.84, MAT.beltTiers[tier], 0.78, 0.54, 0);
+    addBox(g, 0.42, 0.12, 0.74, MAT.steel, -0.78, 0.54, 0);
+    addBox(g, 0.74, 0.12, 0.42, MAT.steel, 0, 0.54, -0.78);
+    addBox(g, 0.74, 0.12, 0.42, MAT.steel, 0, 0.54,  0.78);
+    // Rotating central aluminum worktable
+    const rotary = new THREE.Group();
+    rotary.position.set(0, 0.56, 0);
+    addCyl(rotary, 0.52, 0.56, 0.10, 16, MAT.steel, 0, 0, 0);
+    addBox(rotary, 0.80, 0.04, 0.12, MAT.amberPaint, 0, 0.06, 0);
+    addBox(rotary, 0.12, 0.04, 0.80, MAT.amberPaint, 0, 0.06, 0);
+    g.add(rotary);
+    parts.rotary = rotary;
+    // Corner aluminum structural extrusions & top canopy
+    for (const sx of [-0.84, 0.84]) {
+      for (const sz of [-0.84, 0.84]) {
+        addBox(g, 0.12, 1.56, 0.12, MAT.frameMid, sx, 1.28, sz);
+      }
+    }
+    addBox(g, 1.84, 0.24, 1.84, MAT.frameDark, 0, 2.08, 0);
+    addBox(g, 1.72, 0.08, 1.72, MAT.tealPaint, 0, 2.22, 0);
+    // Translucent polycarbonate inspection enclosure
+    addBox(g, 1.64, 1.12, 1.64, MAT.glass, 0, 1.38, 0, false);
+    // Dual animated overhead micro-gantry toolheads
+    const tool1 = new THREE.Group();
+    tool1.position.set(-0.25, 1.55, -0.20);
+    addBox(tool1, 0.18, 0.34, 0.18, MAT.bluePaint, 0, 0.12, 0);
+    addCyl(tool1, 0.04, 0.02, 0.44, 8, MAT.chrome, 0, -0.22, 0);
+    g.add(tool1);
+
+    const tool2 = new THREE.Group();
+    tool2.position.set(0.25, 1.55, 0.20);
+    addBox(tool2, 0.18, 0.34, 0.18, MAT.amberPaint, 0, 0.12, 0);
+    addCyl(tool2, 0.045, 0.025, 0.44, 8, MAT.chrome, 0, -0.22, 0);
+    g.add(tool2);
+    parts.tool1 = tool1;
+    parts.tool2 = tool2;
+
+    // Exterior progress LED bar on South bezel
+    const progMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.3 });
+    const progBar = addBox(g, 1.20, 0.08, 0.04, progMat, 0, 2.08, 0.94, false);
+    parts.progBar = progBar;
+    parts.statusLed = makeStatusTower(g, 0.74, 2.24, -0.74);
+  }
+
+  else if (type === 'packager') {
+    addBox(g, 1.88, 0.42, 1.80, MAT.frameDark, 0, 0.21, 0);
+    addBox(g, 1.94, 0.12, 0.96, MAT.beltTiers[tier], 0, 0.54, 0);
+    // Strapping & sealing gantry arch
+    addBox(g, 0.44, 1.48, 0.22, MAT.bluePaint, 0.22, 1.18, -0.72);
+    addBox(g, 0.44, 1.48, 0.22, MAT.bluePaint, 0.22, 1.18,  0.72);
+    addBox(g, 0.52, 0.32, 1.66, MAT.frameMid, 0.22, 1.88, 0);
+    // Sealing arch LED strip
+    const sealMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.6 });
+    addBox(g, 0.12, 0.08, 1.26, sealMat, 0.22, 1.70, 0, false);
+    parts.sealLed = sealMat;
+    // Cardboard blanks magazine hopper on North side
+    addBox(g, 0.68, 0.88, 0.34, MAT.frameMid, -0.45, 0.98, -0.76);
+    for (let i = 0; i < 4; i++) {
+      addBox(g, 0.54, 0.56, 0.04, MAT.cardboard, -0.45, 1.08, -0.66 - i * 0.06, false);
+    }
+    // Dual animated top-flap folding arms
+    const flapL = new THREE.Group();
+    flapL.position.set(-0.24, 1.38, -0.58);
+    addBox(flapL, 0.56, 0.08, 0.44, MAT.amberPaint, 0, 0, 0.22);
+    g.add(flapL);
+
+    const flapR = new THREE.Group();
+    flapR.position.set(-0.24, 1.38, 0.58);
+    addBox(flapR, 0.56, 0.08, 0.44, MAT.amberPaint, 0, 0, -0.22);
+    g.add(flapR);
+    parts.flapL = flapL;
+    parts.flapR = flapR;
+    parts.statusLed = makeStatusTower(g, 0.22, 2.04, 0.68);
+  }
+
+  else if (type === 'storage') {
+    // Warehouse bay floor pad & yellow forklift apron
+    addBox(g, 1.94, 0.10, 1.94, MAT.frameDark, 0, 0.05, 0);
+    addBox(g, 1.86, 0.03, 0.14, MAT.hazard, 0, 0.11,  0.84, false);
+    addBox(g, 1.86, 0.03, 0.14, MAT.hazard, 0, 0.11, -0.84, false);
+    // Steel warehouse pallet racking (Blue uprights + Orange crossbeams)
+    for (const sx of [-0.82, 0.82]) {
+      for (const sz of [-0.76, 0.76]) {
+        addBox(g, 0.11, 2.30, 0.11, MAT.bluePaint, sx, 1.20, sz);
+      }
+    }
+    // Two shelving tiers
+    for (const sy of [0.36, 1.24, 2.12]) {
+      addBox(g, 1.76, 0.08, 0.09, MAT.orangePaint, 0, sy, -0.76);
+      addBox(g, 1.76, 0.08, 0.09, MAT.orangePaint, 0, sy,  0.76);
+      if (sy < 2.0) {
+        addBox(g, 1.62, 0.05, 1.46, MAT.frameMid, 0, sy - 0.02, 0);
+      }
+    }
+    // Dynamic 3D crate/item rack slots (2 tiers x 2x2 = 8 visible physical slots!)
+    parts.slotPositions = [];
+    for (const sy of [0.38, 1.26]) {
+      for (const sx of [-0.36, 0.36]) {
+        for (const sz of [-0.36, 0.36]) {
+          parts.slotPositions.push(new THREE.Vector3(sx, sy, sz));
+        }
+      }
+    }
+    parts.rackGroup = new THREE.Group();
+    g.add(parts.rackGroup);
+
+    // Illuminated vertical fill-gauge strip on front-right upright
+    const fillMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.2 });
+    parts.fillBar = addBox(g, 0.06, 1.40, 0.06, fillMat, 0.88, 1.15, 0.76, false);
+    parts.fillMat = fillMat;
+    parts.statusLed = makeStatusTower(g, -0.82, 2.34, 0.76);
+  }
+
+  else if (type === 'generator') {
+    // Concrete mounting pad & heavy generator housing
+    addBox(g, 1.88, 0.18, 1.88, MAT.frameMid, 0, 0.09, 0);
+    addBox(g, 1.66, 1.18, 1.56, MAT.frameDark, 0, 0.76, 0);
+    addBox(g, 1.72, 0.12, 1.62, MAT.hazard, 0, 0.24, 0);
+    // Exposed copper transformer cooling fins on sides
+    for (let i = -2; i <= 2; i++) {
+      addBox(g, 0.12, 0.78, 1.66, MAT.copper, i * 0.28, 0.76, 0);
+    }
+    // 3 High-voltage ceramic bushings on top
+    for (let i = -1; i <= 1; i++) {
+      addCyl(g, 0.08, 0.12, 0.56, 10, MAT.ceramic, i * 0.42, 1.62, -0.45);
+      addCyl(g, 0.14, 0.14, 0.05, 10, MAT.ceramic, i * 0.42, 1.52, -0.45);
+      addCyl(g, 0.14, 0.14, 0.05, 10, MAT.ceramic, i * 0.42, 1.68, -0.45);
+      addCyl(g, 0.03, 0.03, 0.18, 8, MAT.copper, i * 0.42, 1.94, -0.45);
+    }
+    addBox(g, 1.04, 0.05, 0.06, MAT.copper, 0, 1.98, -0.45);
+    // Dual roof cooling fan shrouds with spinning blades
+    parts.fans = [];
+    for (const fx of [-0.40, 0.40]) {
+      addCyl(g, 0.34, 0.36, 0.20, 14, MAT.frameMid, fx, 1.44, 0.32);
+      const fan = new THREE.Group();
+      fan.position.set(fx, 1.52, 0.32);
+      addCyl(fan, 0.08, 0.08, 0.06, 8, MAT.chrome, 0, 0, 0);
+      for (let b = 0; b < 4; b++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.025, 0.09), MAT.steel);
+        blade.rotation.y = (b * Math.PI) / 4;
+        fan.add(blade);
+      }
+      g.add(fan);
+      parts.fans.push(fan);
+    }
+    // Glowing cyan power output strip
+    const pwrMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.5 });
+    addBox(g, 1.18, 0.12, 0.06, pwrMat, 0, 1.05, 0.80, false);
+    parts.pwrGlow = pwrMat;
+    parts.statusLed = makeStatusTower(g, 0.74, 1.35, 0.68);
+  }
+
+  return { group: g, parts };
+}
+
+/* =========================================================================
+   8. CORE AUTOMATED FACTORY SIMULATION ENGINE
+   ========================================================================= */
+let nextItemUid = 1;
+const itemsRoot = new THREE.Group();
+scene.add(itemsRoot);
+const machinesRoot = new THREE.Group();
+scene.add(machinesRoot);
+
+class FactorySim {
+  constructor() {
+    this.grid = Array.from({ length: GRID_W }, () => Array(GRID_H).fill(null));
+    this.machines = [];
+    this.simTime = 0;
+    this.simSpeed = 1.0;
+    this.isWarming = false;
+
+    // Electrical Grid
+    this.powerDemand = 0;
+    this.powerCapacity = BASE_POWER_KW;
+    this.powerFactor = 1.0;
+
+    // Telemetry & Rolling 60s Stats
+    this.totalShipped = 0;
+    this.totalRevenue = 0;
+    this.events = []; // { t, kind: 'prod'|'used'|'ship', item }
+    this.rateHistory = new Array(28).fill(0);
+    this.lastHistorySample = 0;
+    this.bottlenecks = [];
+    this.bnCycleIdx = 0;
+  }
+
+  clearAll() {
+    for (const m of [...this.machines]) {
+      this.removeMachine(m.gx, m.gz, true);
+    }
+    this.totalShipped = 0;
+    this.totalRevenue = 0;
+    this.events.length = 0;
+    this.rateHistory.fill(0);
+    this.simTime = 0;
+  }
+
+  createItem(type) {
+    const mesh = createItemMesh(type);
+    itemsRoot.add(mesh);
+    return { uid: nextItemUid++, type, mesh, progress: 0, entryDir: 2 };
+  }
+
+  destroyItem(item) {
+    if (!item) return;
+    if (item.mesh && item.mesh.parent) item.mesh.parent.remove(item.mesh);
+  }
+
+  setItemType(item, newType) {
+    if (item.type === newType) return;
+    const pos = item.mesh.position.clone();
+    const rot = item.mesh.rotation.clone();
+    const parent = item.mesh.parent || itemsRoot;
+    if (item.mesh.parent) item.mesh.parent.remove(item.mesh);
+    item.type = newType;
+    item.mesh = createItemMesh(newType);
+    item.mesh.position.copy(pos);
+    item.mesh.rotation.copy(rot);
+    parent.add(item.mesh);
+  }
+
+  recordEvent(kind, itemType) {
+    this.events.push({ t: this.simTime, kind, item: itemType });
+  }
+
+  placeMachine(gx, gz, type, dir = 0, config = {}) {
+    if (!inBounds(gx, gz) || this.grid[gx][gz]) return null;
+    const tier = config.speedTier ?? 1;
+    const { group, parts } = buildMachineVisual(type, tier);
+    const wpos = gridToWorld(gx, gz);
+    group.position.set(wpos.x, 0, wpos.z);
+    group.rotation.y = -dir * Math.PI / 2;
+    machinesRoot.add(group);
+
+    const m = {
+      id: `${type}_${gx}_${gz}_${Math.random().toString(36).slice(2, 6)}`,
+      gx, gz, type, dir,
+      group, parts,
+      paused: false,
+      speedTier: tier,
+      state: 'idle', // 'running' | 'idle' | 'blocked' | 'error'
+      blockedTime: 0,
+      processed: 0,
+      progress: 0,
+      // Belt specific
+      beltItems: [],
+      beltInputs: { back: false, left: false, right: false },
+      // Splitter specific
+      rrIndex: 0,
+      paddleAngle: 0,
+      paddleTarget: 0,
+      // Dispenser specific
+      spawnItem: config.spawnItem ?? 'iron_ore',
+      spawnInterval: config.spawnInterval ?? 2.4,
+      spawnTimer: config.initialPhase ?? 0.4,
+      // Press / Packager / Sorter processing
+      activeItem: null,
+      outputItem: null,
+      procTime: 1.5,
+      stampTriggered: false,
+      // Sorter rules
+      ruleLeft: config.ruleLeft ?? 'iron_ore',
+      ruleRight: config.ruleRight ?? 'copper_ore',
+      sortTargetDir: dir,
+      sortCounts: { left: 0, straight: 0, right: 0 },
+      pusherAnim: 0,
+      // Robot arm
+      swingMode: config.swingMode ?? 'straight', // 'straight' | 'left' | 'right'
+      armState: 'idle',
+      armT: 0,
+      heldItem: null,
+      armTargetYaw: Math.PI, // local +X is forward, local -X (PI) is pick side
+      armYaw: Math.PI,
+      // Assembler
+      recipeId: config.recipeId ?? 'servo_core',
+      buffers: {},
+      // Storage
+      storageMode: config.storageMode ?? 'export', // 'export' | 'buffer'
+      storedItems: [],
+      storageCap: 12,
+      exportTimer: 0,
+    };
+
+    if (type === 'dispenser') this.updateDispenserVisual(m);
+
+    this.grid[gx][gz] = m;
+    this.machines.push(m);
+    this.refreshAllBeltConnections();
+    return m;
+  }
+
+  removeMachine(gx, gz, silent = false) {
+    if (!inBounds(gx, gz)) return false;
+    const m = this.grid[gx][gz];
+    if (!m) return false;
+    // Clean up all owned items so zero meshes leak
+    for (const it of m.beltItems) this.destroyItem(it);
+    this.destroyItem(m.activeItem);
+    this.destroyItem(m.outputItem);
+    this.destroyItem(m.heldItem);
+    for (const it of m.storedItems) this.destroyItem(it);
+    machinesRoot.remove(m.group);
+
+    this.grid[gx][gz] = null;
+    this.machines = this.machines.filter(x => x !== m);
+    if (!silent) {
+      const wp = gridToWorld(gx, gz);
+      particles.emit(wp.x, 0.7, wp.z, 10, 0xf59e0b, 2.5, 2.2, 0.35, 1.1);
+      this.refreshAllBeltConnections();
+    }
+    return true;
+  }
+
+  rotateMachine(m, delta = 1) {
+    m.dir = (m.dir + delta + 4) % 4;
+    m.group.rotation.y = -m.dir * Math.PI / 2;
+    this.refreshAllBeltConnections();
+  }
+
+  updateDispenserVisual(m) {
+    if (m.type === 'dispenser' && m.parts.heapMat && ITEMS[m.spawnItem]) {
+      m.parts.heapMat.color.set(ITEMS[m.spawnItem].color);
+    }
+  }
+
+  setMachineTier(m, tierId) {
+    m.speedTier = tierId;
+    if (m.parts.beltMesh) {
+      m.parts.beltMesh.material = MAT.beltTiers[tierId];
+    }
+  }
+
+  // Recomputes which adjacent machines feed into each belt -> auto opens corner/merge side rails!
+  refreshAllBeltConnections() {
+    for (const m of this.machines) {
+      if (m.type !== 'belt') continue;
+      const checkFeedsMe = (sideDir) => {
+        const nx = m.gx + DIRS[sideDir].dx;
+        const nz = m.gz + DIRS[sideDir].dz;
+        if (!inBounds(nx, nz)) return false;
+        const nb = this.grid[nx][nz];
+        if (!nb) return false;
+        const towardMe = (sideDir + 2) % 4;
+        if (nb.type === 'belt' || nb.type === 'dispenser' || nb.type === 'press' ||
+            nb.type === 'assembler' || nb.type === 'packager' || nb.type === 'storage') {
+          return nb.dir === towardMe;
+        }
+        if (nb.type === 'sorter' || nb.type === 'splitter') {
+          // Outputs on dir, left (dir+3)%4, right (dir+1)%4
+          return nb.dir === towardMe || (nb.dir + 1) % 4 === towardMe || (nb.dir + 3) % 4 === towardMe;
+        }
+        if (nb.type === 'robot_arm') {
+          return this.getArmDropDir(nb) === towardMe;
+        }
+        return false;
+      };
+      const backDir  = (m.dir + 2) % 4;
+      const leftDir  = (m.dir + 3) % 4;
+      const rightDir = (m.dir + 1) % 4;
+      const hasBack  = checkFeedsMe(backDir);
+      const hasLeft  = checkFeedsMe(leftDir);
+      const hasRight = checkFeedsMe(rightDir);
+      m.beltInputs = { back: hasBack, left: hasLeft, right: hasRight };
+
+      // Open guard rails on sides receiving incoming belts/machines
+      m.parts.railLeft.visible  = !hasLeft;
+      m.parts.railRight.visible = !hasRight;
+      const inputCount = (hasBack ? 1 : 0) + (hasLeft ? 1 : 0) + (hasRight ? 1 : 0);
+      m.parts.mergeArch.visible = inputCount >= 2;
+    }
+  }
+
+  getArmDropDir(arm) {
+    if (arm.swingMode === 'left') return (arm.dir + 3) % 4;
+    if (arm.swingMode === 'right') return (arm.dir + 1) % 4;
+    return arm.dir;
+  }
+
+  // Checks if tile (gx, gz) can accept an item arriving from side `fromDir` (side of target facing sender)
+  canAcceptItem(gx, gz, itemType, fromDir) {
+    if (!inBounds(gx, gz)) return false;
+    const t = this.grid[gx][gz];
+    if (!t || t.paused) return false;
+
+    if (t.type === 'belt') {
+      // Cannot push head-on into the belt's exit end
+      if (fromDir === t.dir) return false;
+      for (const it of t.beltItems) {
+        if (it.progress < MIN_BELT_SPACING) return false;
+      }
+      return true;
+    }
+    if (t.type === 'splitter') {
+      if (fromDir !== (t.dir + 2) % 4) return false;
+      return !t.activeItem;
+    }
+    if (t.type === 'sorter') {
+      if (fromDir !== (t.dir + 2) % 4) return false;
+      return !t.activeItem && !t.outputItem;
+    }
+    if (t.type === 'press') {
+      if (fromDir !== (t.dir + 2) % 4) return false;
+      if (!PRESS_RECIPES[itemType]) return false;
+      return !t.activeItem && !t.outputItem;
+    }
+    if (t.type === 'packager') {
+      if (fromDir !== (t.dir + 2) % 4) return false;
+      if (!PACKAGER_RECIPES[itemType]) return false;
+      return !t.activeItem && !t.outputItem;
+    }
+    if (t.type === 'assembler') {
+      // Accepts from any side EXCEPT its front output side
+      if (fromDir === t.dir) return false;
+      const rec = ASSEMBLER_RECIPES[t.recipeId];
+      if (!rec || !rec.inputs.includes(itemType)) return false;
+      const cur = t.buffers[itemType] || 0;
+      return cur < 4;
+    }
+    if (t.type === 'storage') {
+      return t.storedItems.length < t.storageCap;
+    }
+    return false;
+  }
+
+  acceptItem(gx, gz, item, fromDir) {
+    const t = this.grid[gx][gz];
+    if (!t) return false;
+
+    // Ensure item mesh lives under itemsRoot
+    if (item.mesh.parent !== itemsRoot) itemsRoot.add(item.mesh);
+
+    if (t.type === 'belt') {
+      // Convert world `fromDir` to local entry side: 0=back, -1=left, +1=right
+      const rel = (fromDir - t.dir + 4) % 4;
+      item.entrySide = rel === 3 ? -1 : (rel === 1 ? 1 : 0);
+      item.progress = 0.02;
+      t.beltItems.push(item);
+      this.positionBeltItem(t, item);
+      return true;
+    }
+    if (t.type === 'splitter') {
+      t.activeItem = item;
+      t.progress = 0;
+      this.positionCenteredItem(t, item, 0.60);
+      return true;
+    }
+    if (t.type === 'sorter') {
+      t.activeItem = item;
+      t.progress = 0;
+      t.procTime = 0.34;
+      this.positionCenteredItem(t, item, 0.60);
+      return true;
+    }
+    if (t.type === 'press') {
+      const rec = PRESS_RECIPES[item.type];
+      t.activeItem = item;
+      t.progress = 0;
+      t.procTime = rec ? rec.time : 1.5;
+      t.stampTriggered = false;
+      this.positionCenteredItem(t, item, 0.60);
+      return true;
+    }
+    if (t.type === 'packager') {
+      const rec = PACKAGER_RECIPES[item.type];
+      t.activeItem = item;
+      t.progress = 0;
+      t.procTime = rec ? rec.time : 1.6;
+      t.stampTriggered = false;
+      this.positionCenteredItem(t, item, 0.60);
+      return true;
+    }
+    if (t.type === 'assembler') {
+      t.buffers[item.type] = (t.buffers[item.type] || 0) + 1;
+      this.destroyItem(item); // Stored in internal hopper buffer
+      return true;
+    }
+    if (t.type === 'storage') {
+      t.storedItems.push(item);
+      this.refreshStorageVisuals(t);
+      return true;
+    }
+    return false;
+  }
+
+  // Smooth Bezier path positioning along straight, corner, or T-merge belts!
+  positionBeltItem(m, item) {
+    const t = Math.max(0, Math.min(1, item.progress));
+    // Local coordinates before machine rotation: Forward = +X (+1), Back = -X (-1), Left = -Z (-1), Right = +Z (+1)
+    let p0x = -1.0, p0z = 0.0;
+    if (item.entrySide === -1) { p0x = 0.0; p0z = -1.0; }
+    else if (item.entrySide === 1) { p0x = 0.0; p0z = 1.0; }
+    const p2x = 1.0, p2z = 0.0;
+    // Quadratic Bezier with P1 = (0, 0)
+    const omt = 1 - t;
+    const lx = omt * omt * p0x + t * t * p2x;
+    const lz = omt * omt * p0z + t * t * p2z;
+    // Tangent for smooth item yaw rotation around turns
+    const tx = 2 * t * p2x - 2 * omt * p0x;
+    const tz = 2 * t * p2z - 2 * omt * p0z;
+
+    const rotY = -m.dir * Math.PI / 2;
+    const cos = Math.cos(rotY), sin = Math.sin(rotY);
+    const wx = m.group.position.x + (lx * cos + lz * sin);
+    const wz = m.group.position.z + (-lx * sin + lz * cos);
+    item.mesh.position.set(wx, 0.60, wz);
+    item.mesh.rotation.set(0, rotY + Math.atan2(-tz, tx), 0);
+  }
+
+  positionCenteredItem(m, item, y = 0.60, localX = 0, localZ = 0) {
+    const rotY = -m.dir * Math.PI / 2;
+    const cos = Math.cos(rotY), sin = Math.sin(rotY);
+    const wx = m.group.position.x + (localX * cos + localZ * sin);
+    const wz = m.group.position.z + (-localX * sin + localZ * cos);
+    item.mesh.position.set(wx, y, wz);
+    item.mesh.rotation.set(0, rotY, 0);
+  }
+
+  refreshStorageVisuals(m) {
+    const slots = m.parts.slotPositions;
+    const n = m.storedItems.length;
+    for (let i = 0; i < n; i++) {
+      const it = m.storedItems[i];
+      if (i < slots.length) {
+        it.mesh.visible = true;
+        if (it.mesh.parent !== m.parts.rackGroup) m.parts.rackGroup.add(it.mesh);
+        it.mesh.position.copy(slots[i]);
+        it.mesh.rotation.set(0, 0, 0);
+      } else {
+        it.mesh.visible = false;
+      }
+    }
+    const frac = Math.max(0.05, n / m.storageCap);
+    m.parts.fillBar.scale.y = frac;
+    m.parts.fillBar.position.y = 0.45 + 0.70 * frac;
+    const col = m.storageMode === 'export' ? 0x22c55e : (frac > 0.85 ? 0xf59e0b : 0x38bdf8);
+    m.parts.fillMat.color.setHex(col);
+    m.parts.fillMat.emissive.setHex(col);
+  }
+
+  // Try to hand off an item from machine `m` in direction `outDir`
+  tryOutput(m, item, outDir) {
+    const nx = m.gx + DIRS[outDir].dx;
+    const nz = m.gz + DIRS[outDir].dz;
+    const fromDir = (outDir + 2) % 4;
+    if (this.canAcceptItem(nx, nz, item.type, fromDir)) {
+      this.acceptItem(nx, nz, item, fromDir);
+      return true;
+    }
+    return false;
+  }
+
+  // Robotic arm pickup helper (pulls from belts, machine outputs, or buffer storage!)
+  tryArmPick(gx, gz) {
+    if (!inBounds(gx, gz)) return null;
+    const src = this.grid[gx][gz];
+    if (!src) return null;
+    if (src.type === 'belt' && src.beltItems.length > 0) {
+      // Prefer leading item near the end (or any item >= 0.35)
+      let bestIdx = -1, bestP = -1;
+      for (let i = 0; i < src.beltItems.length; i++) {
+        if (src.beltItems[i].progress > bestP) {
+          bestP = src.beltItems[i].progress;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx >= 0 && bestP >= 0.35) {
+        return src.beltItems.splice(bestIdx, 1)[0];
+      }
+    }
+    if (src.outputItem) {
+      const it = src.outputItem;
+      src.outputItem = null;
+      return it;
+    }
+    if (src.type === 'storage' && src.storageMode === 'buffer' && src.storedItems.length > 0) {
+      const it = src.storedItems.shift();
+      it.mesh.visible = true;
+      this.refreshStorageVisuals(src);
+      return it;
+    }
+    return null;
+  }
+
+  // Analytical 2-Link Inverse Kinematics for the 6-DOF Robotic Arm!
+  solveArmIK(arm, localX, worldY, localZ) {
+    const shoulderY = 1.04;
+    const wristDrop = 0.44;
+    const horiz = Math.hypot(localX, localZ);
+    const dy = (worldY + wristDrop) - shoulderY;
+    const yaw = Math.atan2(-localZ, localX);
+
+    const L1 = arm.parts.L1;
+    const L2 = arm.parts.L2;
+    const dist = Math.min(L1 + L2 - 0.04, Math.max(0.25, Math.hypot(horiz, dy)));
+    const cosElbow = THREE.MathUtils.clamp((dist * dist - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1);
+    const elbowAng = -Math.acos(cosElbow); // Elbow-up industrial posture!
+    const baseAng = Math.atan2(dy, horiz);
+    const k1 = L1 + L2 * Math.cos(elbowAng);
+    const k2 = L2 * Math.sin(elbowAng);
+    const shoulderAng = baseAng - Math.atan2(k2, k1);
+
+    arm.parts.waist.rotation.y = yaw;
+    arm.parts.shoulder.rotation.z = shoulderAng;
+    arm.parts.elbow.rotation.z = elbowAng;
+    arm.parts.wrist.rotation.z = -(shoulderAng + elbowAng); // Keeps gripper level!
+  }
+
+  updatePowerGrid() {
+    let cap = BASE_POWER_KW;
+    let demand = 0;
+    for (const m of this.machines) {
+      if (m.paused) continue;
+      const def = MACHINE_DEFS[m.type];
+      if (def.power < 0) {
+        cap += -def.power;
+      } else {
+        const tierMult = SPEED_TIERS[m.speedTier].power;
+        const activeLoad = (m.state === 'running' || m.type === 'belt') ? 1.0 : 0.25;
+        demand += def.power * tierMult * activeLoad;
+      }
+    }
+    this.powerCapacity = cap;
+    this.powerDemand = demand;
+    this.powerFactor = demand <= cap ? 1.0 : Math.max(0.15, cap / demand);
+  }
+
+  setStatusLed(m, realTime) {
+    const led = m.parts.statusLed;
+    if (!led) return;
+    if (m.paused) {
+      led.color.setHex(0x64748b); led.emissive.setHex(0x334155); led.emissiveIntensity = 0.4;
+      return;
+    }
+    if (this.powerFactor < 0.99 && m.type !== 'generator') {
+      const pulse = 0.6 + 0.9 * Math.abs(Math.sin(realTime * 7));
+      led.color.setHex(0xef4444); led.emissive.setHex(0xef4444); led.emissiveIntensity = pulse;
+      return;
+    }
+    if (m.state === 'running') {
+      led.color.setHex(0x22c55e); led.emissive.setHex(0x22c55e); led.emissiveIntensity = 1.4;
+    } else if (m.state === 'blocked') {
+      const pulse = 0.5 + 1.1 * Math.abs(Math.sin(realTime * 5));
+      led.color.setHex(0xf59e0b); led.emissive.setHex(0xf59e0b); led.emissiveIntensity = pulse;
+    } else if (m.state === 'error') {
+      led.color.setHex(0xef4444); led.emissive.setHex(0xef4444); led.emissiveIntensity = 1.6;
+    } else {
+      led.color.setHex(0x38bdf8); led.emissive.setHex(0x0ea5e9); led.emissiveIntensity = 0.7;
+    }
+  }
+
+  step(rawDt, realTime) {
+    const dt = Math.min(rawDt, 0.05) * this.simSpeed;
+    this.simTime += dt;
+
+    // Scroll shared conveyor rubber textures synced to powerFactor & speed tier
+    if (dt > 0) {
+      for (let t = 0; t < 3; t++) {
+        TEX.beltTiers[t].offset.x -= dt * 0.72 * SPEED_TIERS[t].speed * this.powerFactor;
+      }
+    }
+
+    this.bottlenecks.length = 0;
+
+    for (const m of this.machines) {
+      if (m.paused) {
+        m.state = 'idle';
+        m.blockedTime = 0;
+        this.setStatusLed(m, realTime);
+        continue;
+      }
+      const eff = SPEED_TIERS[m.speedTier].speed * this.powerFactor;
+      const mdt = dt * eff;
+
+      switch (m.type) {
+        case 'belt':      this.stepBelt(m, mdt); break;
+        case 'splitter':  this.stepSplitter(m, mdt); break;
+        case 'dispenser': this.stepDispenser(m, mdt, dt); break;
+        case 'press':     this.stepPress(m, mdt); break;
+        case 'sorter':    this.stepSorter(m, mdt); break;
+        case 'robot_arm': this.stepRobotArm(m, mdt); break;
+        case 'assembler': this.stepAssembler(m, mdt); break;
+        case 'packager':  this.stepPackager(m, mdt); break;
+        case 'storage':   this.stepStorage(m, dt); break;
+        case 'generator': this.stepGenerator(m, dt, realTime); break;
+      }
+
+      if (m.state === 'blocked') {
+        m.blockedTime += dt;
+        if (m.blockedTime > 1.8) this.bottlenecks.push(m);
+      } else {
+        m.blockedTime = 0;
+      }
+      this.setStatusLed(m, realTime);
+    }
+
+    this.updatePowerGrid();
+
+    // Prune rolling 60s event window & sample sparkline every 2s
+    const cutoff = this.simTime - 60;
+    while (this.events.length > 0 && this.events[0].t < cutoff) this.events.shift();
+
+    if (this.simTime - this.lastHistorySample >= 2.0) {
+      this.lastHistorySample = this.simTime;
+      const prodRate = this.getOverallOutputPerMin();
+      this.rateHistory.push(prodRate);
+      if (this.rateHistory.length > 28) this.rateHistory.shift();
+    }
+  }
+
+  stepBelt(m, mdt) {
+    // Spin steel rollers
+    for (const r of m.parts.rollers) r.rotation.y -= mdt * 4.2;
+
+    if (m.beltItems.length === 0) {
+      m.state = 'idle';
+      m.parts.sensorLed.color.setHex(0x38bdf8);
+      m.parts.sensorLed.emissive.setHex(0x0ea5e9);
+      return;
+    }
+
+    // Sort descending by progress so front-most item advances first
+    m.beltItems.sort((a, b) => b.progress - a.progress);
+    const speed = 1.35; // tiles/sec at 1x
+    let anyMoved = false;
+    let leadBlocked = false;
+
+    for (let i = 0; i < m.beltItems.length; i++) {
+      const it = m.beltItems[i];
+      let maxP = 1.0;
+      if (i > 0) {
+        maxP = Math.max(0, m.beltItems[i - 1].progress - MIN_BELT_SPACING);
+      }
+      const nextP = Math.min(maxP, it.progress + speed * mdt);
+      if (nextP > it.progress + 0.0001) anyMoved = true;
+      it.progress = nextP;
+
+      if (i === 0 && it.progress >= 0.995) {
+        if (this.tryOutput(m, it, m.dir)) {
+          m.beltItems.shift();
+          m.processed++;
+          i--;
+          anyMoved = true;
+          continue;
+        } else {
+          // Check if a Robotic Arm sits ahead ready to pick (not a real jam unless stuck long)
+          const nx = m.gx + DIRS[m.dir].dx, nz = m.gz + DIRS[m.dir].dz;
+          const nb = inBounds(nx, nz) ? this.grid[nx][nz] : null;
+          if (!nb || nb.type !== 'robot_arm') leadBlocked = true;
+        }
+      }
+      this.positionBeltItem(m, it);
+    }
+
+    if (leadBlocked && !anyMoved) {
+      m.state = 'blocked';
+      m.parts.sensorLed.color.setHex(0xf59e0b);
+      m.parts.sensorLed.emissive.setHex(0xf59e0b);
+    } else {
+      m.state = 'running';
+      m.parts.sensorLed.color.setHex(0x22c55e);
+      m.parts.sensorLed.emissive.setHex(0x22c55e);
+    }
+  }
+
+  stepSplitter(m, mdt) {
+    // Animate internal diverter paddle smoothly
+    m.paddleAngle += (m.paddleTarget - m.paddleAngle) * Math.min(1, mdt * 14 + 0.05);
+    m.parts.paddle.rotation.y = m.paddleAngle;
+
+    if (!m.activeItem) { m.state = 'idle'; return; }
+    m.progress = Math.min(1, m.progress + mdt * 3.8);
+    this.positionCenteredItem(m, m.activeItem, 0.60, (m.progress - 0.5) * 0.6, 0);
+
+    if (m.progress >= 1) {
+      // Round-robin across Straight (dir), Right (dir+1), Left (dir+3)
+      const candidates = [m.dir, (m.dir + 1) % 4, (m.dir + 3) % 4];
+      const angles = [0, -0.58, 0.58];
+      let sent = false;
+      for (let k = 0; k < 3; k++) {
+        const idx = (m.rrIndex + k) % 3;
+        const outDir = candidates[idx];
+        if (this.tryOutput(m, m.activeItem, outDir)) {
+          m.paddleTarget = angles[idx];
+          m.rrIndex = (idx + 1) % 3;
+          m.activeItem = null;
+          m.processed++;
+          m.state = 'running';
+          sent = true;
+          break;
+        }
+      }
+      if (!sent) m.state = 'blocked';
+    } else {
+      m.state = 'running';
+    }
+  }
+
+  stepDispenser(m, mdt, dt) {
+    if (m.parts.beacon) m.parts.beacon.rotation.y += dt * 4.0;
+    if (m.outputItem) {
+      if (this.tryOutput(m, m.outputItem, m.dir)) {
+        m.outputItem = null;
+        m.processed++;
+        m.state = 'running';
+      } else {
+        m.state = 'blocked';
+      }
+      return;
+    }
+
+    m.spawnTimer += mdt;
+    // Animate gate opening right before dispensing
+    const near = m.spawnTimer / m.spawnInterval;
+    m.parts.gate.position.y = near > 0.80 ? 0.86 + (near - 0.80) * 1.6 : 0.86;
+    m.state = 'running';
+
+    if (m.spawnTimer >= m.spawnInterval) {
+      m.spawnTimer = 0;
+      const it = this.createItem(m.spawnItem);
+      this.recordEvent('prod', m.spawnItem);
+      if (this.tryOutput(m, it, m.dir)) {
+        m.processed++;
+      } else {
+        this.positionCenteredItem(m, it, 0.60, 0.52, 0);
+        m.outputItem = it;
+        m.state = 'blocked';
+      }
+    }
+  }
+
+  stepPress(m, mdt) {
+    // If output item is waiting, try pushing out
+    if (m.outputItem) {
+      m.parts.ram.position.y += (1.68 - m.parts.ram.position.y) * Math.min(1, mdt * 8 + 0.05);
+      if (this.tryOutput(m, m.outputItem, m.dir)) {
+        m.outputItem = null;
+        m.state = 'running';
+      } else {
+        m.state = 'blocked';
+      }
+      return;
+    }
+
+    if (!m.activeItem) {
+      m.state = 'idle';
+      m.parts.ram.position.y += (1.68 - m.parts.ram.position.y) * 0.14;
+      m.parts.workLight.emissiveIntensity = 0.25;
+      return;
+    }
+
+    m.state = 'running';
+    m.progress += mdt / m.procTime;
+    const p = Math.min(1, m.progress);
+
+    // Phase 1 (0..0.22): convey in; Phase 2 (0.22..0.52): ram slams down;
+    // Phase 3 (0.52..0.80): ram retracts; Phase 4 (0.80..1.0): convey out
+    if (p < 0.22) {
+      const lx = -0.85 + (p / 0.22) * 0.85;
+      this.positionCenteredItem(m, m.activeItem, 0.60, lx, 0);
+      m.parts.ram.position.y = 1.68;
+      m.parts.workLight.emissiveIntensity = 0.5;
+    } else if (p < 0.52) {
+      this.positionCenteredItem(m, m.activeItem, 0.60, 0, 0);
+      const t = (p - 0.22) / 0.30;
+      m.parts.ram.position.y = 1.68 - (t * t) * 0.78;
+      m.parts.workLight.emissiveIntensity = 1.6;
+    } else {
+      if (!m.stampTriggered) {
+        m.stampTriggered = true;
+        const rec = PRESS_RECIPES[m.activeItem.type];
+        if (rec) {
+          this.recordEvent('used', m.activeItem.type);
+          this.setItemType(m.activeItem, rec.out);
+          this.recordEvent('prod', rec.out);
+          this.positionCenteredItem(m, m.activeItem, 0.60, 0, 0);
+        }
+        // Impact sparks!
+        if (!this.isWarming) {
+          particles.emit(m.group.position.x, 0.72, m.group.position.z, 12, 0xfbbf24, 3.0, 2.0, 0.42, 0.95);
+          sfx.stamp();
+        }
+      }
+      if (p < 0.80) {
+        const t = (p - 0.52) / 0.28;
+        const ease = 1 - Math.pow(1 - t, 3);
+        m.parts.ram.position.y = 0.90 + ease * 0.78;
+        m.parts.workLight.emissiveIntensity = 1.0 - t * 0.6;
+      } else {
+        m.parts.ram.position.y = 1.68;
+        const lx = ((p - 0.80) / 0.20) * 0.75;
+        this.positionCenteredItem(m, m.activeItem, 0.60, lx, 0);
+      }
+    }
+
+    if (m.progress >= 1) {
+      const done = m.activeItem;
+      m.activeItem = null;
+      m.progress = 0;
+      m.processed++;
+      if (!this.tryOutput(m, done, m.dir)) {
+        m.outputItem = done;
+        this.positionCenteredItem(m, done, 0.60, 0.72, 0);
+        m.state = 'blocked';
+      }
+    }
+  }
+
+  stepSorter(m, mdt) {
+    // Relax pushers smoothly back to rest
+    m.parts.pusherLeft.position.z += (0.58 - m.parts.pusherLeft.position.z) * 0.18;
+    m.parts.pusherRight.position.z += (-0.58 - m.parts.pusherRight.position.z) * 0.18;
+
+    const getRoute = (itemType) => {
+      const matches = (rule) => {
+        if (!rule || rule === 'none') return false;
+        if (rule === 'any_crate') return itemType.startsWith('crate_');
+        if (rule === 'any_raw') return ITEMS[itemType]?.tier === 'raw';
+        return rule === itemType;
+      };
+      if (matches(m.ruleLeft)) return { dir: (m.dir + 3) % 4, lane: 'left' };
+      if (matches(m.ruleRight)) return { dir: (m.dir + 1) % 4, lane: 'right' };
+      return { dir: m.dir, lane: 'straight' };
+    };
+
+    if (m.outputItem) {
+      const r = getRoute(m.outputItem.type);
+      if (this.tryOutput(m, m.outputItem, r.dir)) {
+        m.sortCounts[r.lane]++;
+        m.processed++;
+        m.outputItem = null;
+        m.state = 'running';
+      } else {
+        m.state = 'blocked';
+      }
+      return;
+    }
+
+    if (!m.activeItem) {
+      m.state = 'idle';
+      m.parts.laserMat.opacity = 0.14;
+      m.parts.laserMat.color.setHex(0x22d3ee);
+      return;
+    }
+
+    m.state = 'running';
+    m.progress += mdt / m.procTime;
+    const p = Math.min(1, m.progress);
+    const route = getRoute(m.activeItem.type);
+
+    // Laser scan sweep
+    m.parts.laserMat.opacity = 0.45;
+    m.parts.laserMat.color.setHex(route.lane === 'left' ? 0x3b82f6 : (route.lane === 'right' ? 0xf97316 : 0x22c55e));
+    m.parts.laser.position.x = -0.3 + p * 0.6;
+
+    if (p < 0.55) {
+      this.positionCenteredItem(m, m.activeItem, 0.60, -0.75 + (p / 0.55) * 0.75, 0);
+    } else {
+      const t = (p - 0.55) / 0.45;
+      if (route.lane === 'left') {
+        this.positionCenteredItem(m, m.activeItem, 0.60, 0, -t * 0.80);
+        m.parts.pusherLeft.position.z = 0.58 - Math.sin(t * Math.PI) * 0.52;
+      } else if (route.lane === 'right') {
+        this.positionCenteredItem(m, m.activeItem, 0.60, 0, t * 0.80);
+        m.parts.pusherRight.position.z = -0.58 + Math.sin(t * Math.PI) * 0.52;
+      } else {
+        this.positionCenteredItem(m, m.activeItem, 0.60, t * 0.80, 0);
+      }
+    }
+
+    if (m.progress >= 1) {
+      const done = m.activeItem;
+      m.activeItem = null;
+      m.progress = 0;
+      if (this.tryOutput(m, done, route.dir)) {
+        m.sortCounts[route.lane]++;
+        m.processed++;
+      } else {
+        m.outputItem = done;
+        m.state = 'blocked';
+      }
+    }
+  }
+
+  stepRobotArm(m, mdt) {
+    const pickDir = (m.dir + 2) % 4;
+    const dropDir = this.getArmDropDir(m);
+    const px = m.gx + DIRS[pickDir].dx, pz = m.gz + DIRS[pickDir].dz;
+    const dx = m.gx + DIRS[dropDir].dx, dz = m.gz + DIRS[dropDir].dz;
+
+    // Local coordinates of pickup (-X) and dropoff (+X, -Z, or +Z)
+    const pickLocal = { x: -TILE * 0.92, z: 0 };
+    const dropLocal = m.swingMode === 'left'  ? { x: 0, z: -TILE * 0.92 }
+                    : m.swingMode === 'right' ? { x: 0, z:  TILE * 0.92 }
+                    : { x: TILE * 0.92, z: 0 };
+    const restLocal = { x: -1.05, y: 1.55, z: 0 };
+
+    const setJaw = (openFrac) => {
+      const z = 0.11 + openFrac * 0.11;
+      m.parts.jawL.position.z = -z;
+      m.parts.jawR.position.z =  z;
+    };
+
+    if (m.armState === 'idle') {
+      this.solveArmIK(m, restLocal.x, restLocal.y, restLocal.z);
+      setJaw(1.0);
+      // Peek if pickup source has an item ready
+      const picked = this.tryArmPick(px, pz);
+      if (picked) {
+        m.heldItem = picked;
+        m.armState = 'reaching';
+        m.armT = 0;
+        m.state = 'running';
+      } else {
+        m.state = 'idle';
+      }
+      return;
+    }
+
+    m.state = 'running';
+    const cycleRate = 2.6;
+
+    if (m.armState === 'reaching') {
+      m.armT = Math.min(1, m.armT + mdt * cycleRate * 1.4);
+      const t = 1 - Math.pow(1 - m.armT, 2);
+      const lx = THREE.MathUtils.lerp(restLocal.x, pickLocal.x, t);
+      const ly = THREE.MathUtils.lerp(restLocal.y, 0.72, t);
+      this.solveArmIK(m, lx, ly, 0);
+      setJaw(1.0 - t * 0.85);
+      if (m.armT >= 1) {
+        // Physically attach carried item to gripper TCP!
+        m.parts.tcp.add(m.heldItem.mesh);
+        m.heldItem.mesh.position.set(0, -0.14, 0);
+        m.heldItem.mesh.rotation.set(0, 0, 0);
+        m.armState = 'swinging';
+        m.armT = 0;
+      }
+    } else if (m.armState === 'swinging') {
+      m.armT = Math.min(1, m.armT + mdt * cycleRate * 0.85);
+      const t = m.armT < 0.5 ? 2 * m.armT * m.armT : 1 - Math.pow(-2 * m.armT + 2, 2) / 2;
+      // Smooth angular swing around waist!
+      const startAng = Math.PI;
+      const endAng = m.swingMode === 'left' ? Math.PI / 2 : (m.swingMode === 'right' ? 1.5 * Math.PI : 0);
+      const ang = THREE.MathUtils.lerp(startAng, endAng, t);
+      const rad = TILE * 0.92 * (1 - 0.22 * Math.sin(t * Math.PI));
+      const lx = Math.cos(ang) * rad;
+      const lz = -Math.sin(ang) * rad;
+      const ly = 0.72 + Math.sin(t * Math.PI) * 1.18;
+      this.solveArmIK(m, lx, ly, lz);
+      setJaw(0.15);
+      if (m.armT >= 1) {
+        m.armState = 'placing';
+        m.armT = 0;
+      }
+    } else if (m.armState === 'placing') {
+      this.solveArmIK(m, dropLocal.x, 0.74, dropLocal.z);
+      const fromDir = (dropDir + 2) % 4;
+      if (this.canAcceptItem(dx, dz, m.heldItem.type, fromDir)) {
+        const it = m.heldItem;
+        m.heldItem = null;
+        this.acceptItem(dx, dz, it, fromDir);
+        m.processed++;
+        setJaw(1.0);
+        m.armState = 'returning';
+        m.armT = 0;
+      } else {
+        // Hold item poised slightly above blocked destination
+        this.solveArmIK(m, dropLocal.x, 1.05, dropLocal.z);
+        m.state = 'blocked';
+      }
+    } else if (m.armState === 'returning') {
+      m.armT = Math.min(1, m.armT + mdt * cycleRate * 1.15);
+      const t = m.armT < 0.5 ? 2 * m.armT * m.armT : 1 - Math.pow(-2 * m.armT + 2, 2) / 2;
+      const startAng = m.swingMode === 'left' ? Math.PI / 2 : (m.swingMode === 'right' ? 1.5 * Math.PI : 0);
+      const ang = THREE.MathUtils.lerp(startAng, Math.PI, t);
+      const rad = THREE.MathUtils.lerp(TILE * 0.82, 1.05, t);
+      const lx = Math.cos(ang) * rad;
+      const lz = -Math.sin(ang) * rad;
+      const ly = THREE.MathUtils.lerp(0.95, restLocal.y, t) + Math.sin(t * Math.PI) * 0.45;
+      this.solveArmIK(m, lx, ly, lz);
+      setJaw(1.0);
+      if (m.armT >= 1) {
+        m.armState = 'idle';
+        m.armT = 0;
+      }
+    }
+  }
+
+  stepAssembler(m, mdt) {
+    const rec = ASSEMBLER_RECIPES[m.recipeId];
+    if (m.outputItem) {
+      if (this.tryOutput(m, m.outputItem, m.dir)) {
+        m.outputItem = null;
+        m.state = 'running';
+      } else {
+        m.state = 'blocked';
+      }
+      return;
+    }
+
+    if (m.activeItem) {
+      m.state = 'running';
+      m.progress += mdt / rec.time;
+      const p = Math.min(1, m.progress);
+      // Animate internal rotary index table + dual micro-gantry toolheads
+      m.parts.rotary.rotation.y += mdt * 2.8;
+      m.parts.tool1.position.x = -0.25 + Math.sin(p * Math.PI * 6) * 0.22;
+      m.parts.tool1.position.y = 1.48 - Math.abs(Math.sin(p * Math.PI * 4)) * 0.26;
+      m.parts.tool2.position.z =  0.22 + Math.cos(p * Math.PI * 5) * 0.24;
+      m.parts.tool2.position.y = 1.48 - Math.abs(Math.cos(p * Math.PI * 4)) * 0.26;
+      m.parts.progBar.scale.x = Math.max(0.05, p);
+
+      // Periodic welding micro-sparks inside glass enclosure
+      if (!this.isWarming && Math.random() < mdt * 7) {
+        particles.emit(m.group.position.x, 0.95, m.group.position.z, 3, 0x7dd3fc, 1.4, 1.3, 0.26, 0.65);
+      }
+
+      if (m.progress >= 1) {
+        const prod = this.createItem(rec.out);
+        this.recordEvent('prod', rec.out);
+        m.activeItem = null;
+        m.progress = 0;
+        m.processed++;
+        m.parts.progBar.scale.x = 0.05;
+        if (!this.tryOutput(m, prod, m.dir)) {
+          m.outputItem = prod;
+          this.positionCenteredItem(m, prod, 0.60, 0.72, 0);
+          m.state = 'blocked';
+        }
+      }
+      return;
+    }
+
+    // Check if both required ingredients are available in input buffers
+    const [inA, inB] = rec.inputs;
+    if ((m.buffers[inA] || 0) >= 1 && (m.buffers[inB] || 0) >= 1) {
+      m.buffers[inA]--;
+      m.buffers[inB]--;
+      this.recordEvent('used', inA);
+      this.recordEvent('used', inB);
+      m.activeItem = { crafting: rec.out };
+      m.progress = 0;
+      m.state = 'running';
+    } else {
+      m.state = 'idle';
+      m.parts.progBar.scale.x = 0.05;
+      m.parts.tool1.position.y += (1.55 - m.parts.tool1.position.y) * 0.1;
+      m.parts.tool2.position.y += (1.55 - m.parts.tool2.position.y) * 0.1;
+    }
+  }
+
+  stepPackager(m, mdt) {
+    if (m.outputItem) {
+      m.parts.flapL.rotation.x *= 0.85;
+      m.parts.flapR.rotation.x *= 0.85;
+      if (this.tryOutput(m, m.outputItem, m.dir)) {
+        m.outputItem = null;
+        m.state = 'running';
+      } else {
+        m.state = 'blocked';
+      }
+      return;
+    }
+
+    if (!m.activeItem) {
+      m.state = 'idle';
+      m.parts.flapL.rotation.x *= 0.85;
+      m.parts.flapR.rotation.x *= 0.85;
+      m.parts.sealLed.emissiveIntensity = 0.3;
+      return;
+    }
+
+    m.state = 'running';
+    m.progress += mdt / m.procTime;
+    const p = Math.min(1, m.progress);
+
+    if (p < 0.25) {
+      this.positionCenteredItem(m, m.activeItem, 0.60, -0.80 + (p / 0.25) * 0.60, 0);
+    } else if (p < 0.62) {
+      // Flap-folding arms pivot cleanly inward to box the unit
+      const fold = Math.sin(((p - 0.25) / 0.37) * Math.PI);
+      m.parts.flapL.rotation.x =  fold * 0.95;
+      m.parts.flapR.rotation.x = -fold * 0.95;
+      this.positionCenteredItem(m, m.activeItem, 0.60, -0.20, 0);
+      if (p > 0.45 && !m.stampTriggered) {
+        m.stampTriggered = true;
+        const rec = PACKAGER_RECIPES[m.activeItem.type];
+        if (rec) {
+          this.recordEvent('used', m.activeItem.type);
+          this.setItemType(m.activeItem, rec.out);
+          this.recordEvent('prod', rec.out);
+          this.positionCenteredItem(m, m.activeItem, 0.60, -0.20, 0);
+        }
+      }
+    } else {
+      // Strapping & laser heat-seal arch pass
+      m.parts.flapL.rotation.x = 0;
+      m.parts.flapR.rotation.x = 0;
+      const t = (p - 0.62) / 0.38;
+      this.positionCenteredItem(m, m.activeItem, 0.60, -0.20 + t * 0.95, 0);
+      m.parts.sealLed.emissiveIntensity = 2.4 * Math.sin(t * Math.PI);
+      if (t > 0.35 && t < 0.45) {
+        particles.emit(m.group.position.x, 1.0, m.group.position.z, 2, 0x38bdf8, 1.1, 1.0, 0.22, 0.55);
+      }
+    }
+
+    if (m.progress >= 1) {
+      const done = m.activeItem;
+      m.activeItem = null;
+      m.progress = 0;
+      m.processed++;
+      if (!this.tryOutput(m, done, m.dir)) {
+        m.outputItem = done;
+        this.positionCenteredItem(m, done, 0.60, 0.75, 0);
+        m.state = 'blocked';
+      }
+    }
+  }
+
+  stepStorage(m, dt) {
+    if (m.storageMode === 'export') {
+      if (m.storedItems.length === 0) {
+        m.state = 'idle';
+        m.exportTimer = 0;
+        return;
+      }
+      m.state = 'running';
+      // Stage 2+ crates visibly on pallet racks, then continuously dispatch shipments as new crates arrive!
+      if (m.storedItems.length < 3) {
+        m.exportTimer = Math.min(m.exportTimer + dt * 0.15, 2.0);
+        return;
+      }
+      const dispatchRate = m.storedItems.length >= 6 ? 1.2 : 2.2;
+      m.exportTimer += dt;
+      if (m.exportTimer >= dispatchRate) {
+        m.exportTimer = 0;
+        const shipped = m.storedItems.shift();
+        const val = ITEMS[shipped.type]?.value || 25;
+        this.totalShipped++;
+        this.totalRevenue += val;
+        this.recordEvent('ship', shipped.type);
+        m.processed++;
+        this.destroyItem(shipped);
+        this.refreshStorageVisuals(m);
+        if (!this.isWarming) {
+          particles.emit(m.group.position.x, 1.5, m.group.position.z, 8, 0x4ade80, 1.8, 2.8, 0.55, 0.85);
+          spawnExportPopup(m.group.position, `+$${val} ${ITEMS[shipped.type].short}`);
+          sfx.ship();
+        }
+      }
+    } else {
+      // Buffer Warehouse Mode: dispenses out output port if belt/machine is connected
+      if (m.storedItems.length === 0) { m.state = 'idle'; return; }
+      m.exportTimer += dt;
+      if (m.exportTimer >= 0.75) {
+        const peek = m.storedItems[0];
+        const nx = m.gx + DIRS[m.dir].dx, nz = m.gz + DIRS[m.dir].dz;
+        const fromDir = (m.dir + 2) % 4;
+        if (this.canAcceptItem(nx, nz, peek.type, fromDir)) {
+          m.exportTimer = 0;
+          const out = m.storedItems.shift();
+          out.mesh.visible = true;
+          this.acceptItem(nx, nz, out, fromDir);
+          m.processed++;
+          this.refreshStorageVisuals(m);
+          m.state = 'running';
+        } else {
+          m.state = m.storedItems.length >= m.storageCap ? 'blocked' : 'idle';
+        }
+      }
+    }
+  }
+
+  stepGenerator(m, dt, realTime) {
+    m.state = 'running';
+    for (const f of m.parts.fans) f.rotation.y += dt * 7.5;
+    const overload = this.powerFactor < 0.99;
+    const col = overload ? 0xf59e0b : 0x38bdf8;
+    m.parts.pwrGlow.color.setHex(col);
+    m.parts.pwrGlow.emissive.setHex(col);
+    m.parts.pwrGlow.emissiveIntensity = overload ? (0.8 + 1.0 * Math.abs(Math.sin(realTime * 9))) : 1.4;
+  }
+
+  getOverallOutputPerMin() {
+    const windowSec = Math.min(60, Math.max(8, this.simTime));
+    let count = 0;
+    for (const ev of this.events) {
+      if (ev.kind === 'prod' && (ITEMS[ev.item]?.tier === 'packaged' || ITEMS[ev.item]?.tier === 'product')) {
+        count++;
+      }
+    }
+    return (count / windowSec) * 60;
+  }
+
+  getItemStats() {
+    const windowSec = Math.min(60, Math.max(10, this.simTime));
+    const map = {};
+    for (const ev of this.events) {
+      if (!map[ev.item]) map[ev.item] = { prod: 0, used: 0, ship: 0 };
+      map[ev.item][ev.kind]++;
+    }
+    const mult = 60 / windowSec;
+    for (const k of Object.keys(map)) {
+      map[k].prod *= mult;
+      map[k].used *= mult;
+      map[k].ship *= mult;
+    }
+    return map;
+  }
+
+  countActiveItems() {
+    let total = 0;
+    for (const m of this.machines) {
+      total += m.beltItems.length + m.storedItems.length;
+      if (m.activeItem && m.activeItem.mesh) total++;
+      if (m.outputItem) total++;
+      if (m.heldItem) total++;
+    }
+    return total;
+  }
+}
+
+const sim = new FactorySim();
+
+/* =========================================================================
+   9. PRE-BUILT SHOWCASE FACTORY LAYOUTS
+   ========================================================================= */
+function loadPreset(name) {
+  sim.clearAll();
+  selectMachine(null);
+
+  const P = (x, z, type, dir = 0, cfg = {}) => sim.placeMachine(x, z, type, dir, cfg);
+
+  if (name === 'default') {
+    // Utility Power Substations (top-left bay)
+    P(1, 1, 'generator', 1);
+    P(3, 1, 'generator', 1);
+    P(5, 1, 'generator', 1);
+
+    // Stage 1: Mixed Iron + Copper Feeders merging into shared main bus -> Optical Sorter
+    P(1, 4, 'dispenser', 0, { spawnItem: 'iron_ore',   spawnInterval: 2.3, initialPhase: 1.8 });
+    P(2, 4, 'belt', 0);
+    P(3, 4, 'belt', 1); // turns South into merge bus
+    P(1, 6, 'dispenser', 0, { spawnItem: 'copper_ore', spawnInterval: 2.3, initialPhase: 0.7 });
+    P(2, 6, 'belt', 0);
+    P(3, 6, 'belt', 3); // turns North into merge bus
+    P(3, 5, 'belt', 0); // T-Junction Merge!
+    P(4, 5, 'belt', 0);
+    P(5, 5, 'sorter', 0, { ruleLeft: 'iron_ore', ruleRight: 'copper_ore' });
+
+    // Stage 2A: Iron -> Hydraulic Press -> Steel Plate line
+    P(5, 4, 'belt', 0);
+    P(6, 4, 'press', 0);
+    P(7, 4, 'belt', 0);
+    P(8, 4, 'belt', 0);
+    P(9, 4, 'belt', 1); // enters Assembler #1 from North
+
+    // Stage 2B: Copper -> Hydraulic Press -> Copper Coil line
+    P(5, 6, 'belt', 0);
+    P(6, 6, 'press', 0);
+    P(7, 6, 'belt', 0);
+    P(8, 6, 'belt', 0);
+    P(9, 6, 'belt', 3); // enters Assembler #1 from South
+
+    // Stage 3A: Servo Core Assembly + 50/50 Mechanical Splitter
+    P(9, 5, 'assembler', 0, { recipeId: 'servo_core' });
+    P(10, 5, 'belt', 0);
+    P(11, 5, 'splitter', 0);
+
+    // Stage 4A: Upper Packaging & Robotic Arm Loading -> Export Dock #1
+    P(12, 5, 'belt', 0);
+    P(13, 5, 'packager', 0);
+    P(14, 5, 'belt', 0);
+    P(15, 5, 'robot_arm', 0, { swingMode: 'straight' });
+    P(16, 5, 'storage', 0, { storageMode: 'export' });
+
+    // Stage 2C & 3B: Polymer Molding -> Robotic Arm Transfer -> Tier-2 Mecha Module Assembly!
+    P(1, 9, 'dispenser', 0, { spawnItem: 'polymer', spawnInterval: 3.8, initialPhase: 2.6 });
+    P(2, 9, 'belt', 0);
+    P(3, 9, 'press', 0);
+    P(4, 9, 'belt', 0);
+    P(5, 9, 'belt', 0);
+    P(6, 9, 'robot_arm', 0, { swingMode: 'straight' });
+    P(7, 9, 'belt', 0);
+    P(8, 9, 'belt', 0);
+    P(9, 9, 'belt', 0);
+    P(10, 9, 'belt', 0);
+
+    // Servo Core vertical transfer belt from Splitter down to Assembler #2
+    P(11, 6, 'belt', 1);
+    P(11, 7, 'belt', 1);
+    P(11, 8, 'belt', 1);
+
+    // Stage 4B: Mecha Module Assembly -> Packager -> Robotic Arm -> Export Dock #2
+    P(11, 9, 'assembler', 0, { recipeId: 'mecha_module' });
+    P(12, 9, 'belt', 0);
+    P(13, 9, 'packager', 0);
+    P(14, 9, 'belt', 0);
+    P(15, 9, 'robot_arm', 0, { swingMode: 'straight' });
+    P(16, 9, 'storage', 0, { storageMode: 'export' });
+
+    // Pre-warm the simulation 36 seconds so every stage & shipping dock is actively bustling on frame 1!
+    sim.isWarming = true;
+    for (let i = 0; i < 720; i++) sim.step(0.05, i * 0.05);
+    sim.isWarming = false;
+  }
+
+  else if (name === 'sorting_hub') {
+    // Dual Sorting Complex: 3 Raw Materials -> 3-Way Optical Sorter -> Control Units & Servo Cores!
+    P(1, 1, 'generator', 1);
+    P(3, 1, 'generator', 1);
+    P(5, 1, 'generator', 1);
+    P(7, 1, 'generator', 1);
+
+    // 3 Raw Dispensers merging onto one high-speed mixed trunk
+    P(1, 4, 'dispenser', 0, { spawnItem: 'iron_ore',   spawnInterval: 2.8, initialPhase: 2.2 });
+    P(2, 4, 'belt', 1, { speedTier: 2 });
+    P(1, 5, 'dispenser', 0, { spawnItem: 'copper_ore', spawnInterval: 1.8, initialPhase: 1.0 });
+    P(2, 5, 'belt', 0, { speedTier: 2 });
+    P(1, 6, 'dispenser', 0, { spawnItem: 'polymer',    spawnInterval: 2.8, initialPhase: 0.3 });
+    P(2, 6, 'belt', 3, { speedTier: 2 });
+    P(3, 5, 'belt', 0, { speedTier: 2 });
+    // 3-Way Sorter: Iron -> Left (North), Polymer -> Right (South), Copper -> Straight (East)!
+    P(4, 5, 'sorter', 0, { ruleLeft: 'iron_ore', ruleRight: 'polymer', speedTier: 2 });
+
+    // North Lane: Iron -> Press -> Plate -> Servo Assembler
+    P(4, 4, 'belt', 3); P(4, 3, 'belt', 0); P(5, 3, 'press', 0); P(6, 3, 'belt', 0); P(7, 3, 'belt', 0); P(8, 3, 'belt', 1);
+
+    // Center Lane: Copper -> Press -> Coil -> Splitter (feeds BOTH North Servo & South Control Assemblers!)
+    P(5, 5, 'belt', 0); P(6, 5, 'press', 0, { speedTier: 2 }); P(7, 5, 'belt', 0); P(8, 5, 'splitter', 0);
+    P(8, 4, 'assembler', 0, { recipeId: 'servo_core' });
+    P(8, 6, 'assembler', 0, { recipeId: 'control_unit' });
+
+    // South Lane: Polymer -> Press -> Casing -> Control Assembler
+    P(4, 6, 'belt', 1); P(4, 7, 'belt', 0); P(5, 7, 'press', 0); P(6, 7, 'belt', 0); P(7, 7, 'belt', 0); P(8, 7, 'belt', 3);
+
+    // Both finished lines merge via Packagers -> Sorter -> Dual Docks!
+    P(9, 4, 'belt', 0); P(10, 4, 'packager', 0); P(11, 4, 'belt', 0); P(12, 4, 'belt', 1);
+    P(9, 6, 'belt', 0); P(10, 6, 'packager', 0); P(11, 6, 'belt', 0); P(12, 6, 'belt', 3);
+    P(12, 5, 'belt', 0, { speedTier: 2 });
+    P(13, 5, 'sorter', 0, { ruleLeft: 'crate_servo', ruleRight: 'crate_control' });
+
+    // 90-degree Robotic Arms loading dedicated warehouses
+    P(13, 4, 'belt', 0); P(14, 4, 'robot_arm', 0, { swingMode: 'straight' }); P(15, 4, 'storage', 0, { storageMode: 'export' });
+    P(13, 6, 'belt', 0); P(14, 6, 'robot_arm', 0, { swingMode: 'straight' }); P(15, 6, 'storage', 0, { storageMode: 'export' });
+
+    sim.isWarming = true;
+    for (let i = 0; i < 640; i++) sim.step(0.05, i * 0.05);
+    sim.isWarming = false;
+  }
+
+  else if (name === 'sandbox') {
+    // Clean sandbox floor with 2 starter power substations ready to build
+    P(1, 1, 'generator', 1);
+    P(3, 1, 'generator', 1);
+  }
+
+  sim.updatePowerGrid();
+}
+
+/* =========================================================================
+   10. CONSTRUCTION TOOLS, SMART BELT DRAGGING, GHOST PREVIEW & SELECTION
+   ========================================================================= */
+let activeTool = 'inspect'; // 'inspect' | 'demolish' | machineType
+let buildDir = 0;
+let selectedMachine = null;
+let hoverTile = null;
+let forceGridVisible = false;
+
+// Selection Highlight Ring (grounded industrial bracket frame on floor, zero depth-bleed!)
+const selectRing = new THREE.Mesh(
+  new THREE.RingGeometry(1.18, 1.38, 4),
+  new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false })
+);
+selectRing.rotation.x = -Math.PI / 2;
+selectRing.rotation.z = Math.PI / 4;
+selectRing.position.y = 0.055;
+selectRing.visible = false;
+scene.add(selectRing);
+
+// Hover / Demolish Tile Frame
+const hoverBox = new THREE.Mesh(
+  new THREE.PlaneGeometry(TILE * 0.96, TILE * 0.96),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+);
+hoverBox.rotation.x = -Math.PI / 2;
+hoverBox.position.y = 0.04;
+hoverBox.visible = false;
+scene.add(hoverBox);
+
+// Translucent 3D Ghost Preview + Directional I/O Arrows
+const ghostRoot = new THREE.Group();
+ghostRoot.visible = false;
+scene.add(ghostRoot);
+
+let ghostType = null;
+let ghostValidMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, transparent: true, opacity: 0.45, roughness: 0.4, depthWrite: false });
+let ghostBadMat   = new THREE.MeshStandardMaterial({ color: 0xef4444, transparent: true, opacity: 0.45, roughness: 0.4, depthWrite: false });
+let ghostMeshGroup = null;
+
+function makeArrowMesh(colorHex) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, depthTest: false });
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.14), mat);
+  shaft.position.x = -0.15;
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.36, 4), mat);
+  cone.rotation.z = -Math.PI / 2;
+  cone.position.x = 0.22;
+  g.add(shaft, cone);
+  return g;
+}
+
+function rebuildGhost(type) {
+  while (ghostRoot.children.length) ghostRoot.remove(ghostRoot.children[0]);
+  ghostType = type;
+  if (!MACHINE_DEFS[type]) { ghostMeshGroup = null; return; }
+
+  const { group } = buildMachineVisual(type, 1);
+  group.traverse(obj => {
+    if (obj.isMesh) { obj.castShadow = false; obj.receiveShadow = false; obj.material = ghostValidMat; }
+  });
+  ghostMeshGroup = group;
+  ghostRoot.add(group);
+
+  // Add directional output & input visual arrows for crystal-clear orientation!
+  if (type !== 'generator') {
+    const outArrow = makeArrowMesh(0xf59e0b);
+    outArrow.position.set(1.15, 0.78, 0);
+    ghostRoot.add(outArrow);
+  }
+  if (type !== 'dispenser' && type !== 'generator') {
+    const inArrow = makeArrowMesh(0x22c55e);
+    inArrow.position.set(-1.15, 0.78, 0);
+    ghostRoot.add(inArrow);
+  }
+  if (type === 'sorter' || type === 'splitter') {
+    const lArr = makeArrowMesh(0x3b82f6);
+    lArr.position.set(0, 0.78, -1.15);
+    lArr.rotation.y = Math.PI / 2;
+    const rArr = makeArrowMesh(0xf97316);
+    rArr.position.set(0, 0.78, 1.15);
+    rArr.rotation.y = -Math.PI / 2;
+    ghostRoot.add(lArr, rArr);
+  }
+}
+
+function updateGhostValidity(valid) {
+  if (!ghostMeshGroup) return;
+  const mat = valid ? ghostValidMat : ghostBadMat;
+  ghostMeshGroup.traverse(obj => { if (obj.isMesh) obj.material = mat; });
+}
+
+/* =========================================================================
+   11. RAYCASTING, POINTER INTERACTION & CAMERA PRESETS
+   ========================================================================= */
+const raycaster = new THREE.Raycaster();
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const mouseNDC = new THREE.Vector2();
+const hitPt = new THREE.Vector3();
+
+function getTileFromEvent(e) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(mouseNDC, activeCam);
+  if (raycaster.ray.intersectPlane(floorPlane, hitPt)) {
+    const { gx, gz } = worldToGrid(hitPt.x, hitPt.z);
+    if (inBounds(gx, gz)) return { gx, gz };
+  }
+  return null;
+}
+
+// Configure OrbitControls mouse buttons depending on active mode
+function syncControlsForMode() {
+  wrap.classList.remove('mode-build', 'mode-demolish');
+  const hint = document.getElementById('mode-hint');
+  if (activeTool === 'inspect') {
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN,
+    };
+    hint.innerHTML = '<b>L-Drag</b> Orbit &bull; <b>R-Drag</b> Pan &bull; <b>Click</b> Inspect Machine';
+  } else {
+    controls.mouseButtons = {
+      LEFT: null, // Left-click/drag reserved for building / demolishing!
+      MIDDLE: THREE.MOUSE.PAN,
+      RIGHT: THREE.MOUSE.ROTATE,
+    };
+    if (activeTool === 'demolish') {
+      wrap.classList.add('mode-demolish');
+      hint.innerHTML = '<b>L-Click/Drag</b> Remove &bull; <b>R-Drag</b> Orbit &bull; <b>Esc</b> Inspect';
+    } else {
+      wrap.classList.add('mode-build');
+      hint.innerHTML = activeTool === 'belt'
+        ? '<b>L-Click/Drag</b> Smart Conveyor Path &bull; <b>R</b> Rotate &bull; <b>R-Drag</b> Orbit'
+        : '<b>L-Click</b> Place Machine &bull; <b>R</b> Rotate &bull; <b>R-Drag</b> Orbit';
+    }
+  }
+}
+
+let pointerDownPos = null;
+let isPainting = false;
+let lastBeltTile = null;
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  pointerDownPos = { x: e.clientX, y: e.clientY, btn: e.button };
+  if (e.button !== 0) return;
+
+  const tile = getTileFromEvent(e);
+  if (!tile) return;
+
+  if (activeTool === 'demolish') {
+    isPainting = true;
+    if (sim.removeMachine(tile.gx, tile.gz)) {
+      if (selectedMachine && selectedMachine.gx === tile.gx && selectedMachine.gz === tile.gz) selectMachine(null);
+      sfx.remove();
+    }
+  } else if (MACHINE_DEFS[activeTool]) {
+    isPainting = true;
+    if (!sim.grid[tile.gx][tile.gz]) {
+      const placed = sim.placeMachine(tile.gx, tile.gz, activeTool, buildDir);
+      if (placed) {
+        const wp = gridToWorld(tile.gx, tile.gz);
+        particles.emit(wp.x, 0.3, wp.z, 8, 0x38bdf8, 2.0, 1.8, 0.32, 0.8);
+        sfx.place();
+        if (activeTool === 'belt') lastBeltTile = tile;
+      }
+    } else if (activeTool === 'belt' && sim.grid[tile.gx][tile.gz].type === 'belt') {
+      lastBeltTile = tile;
+    }
+  }
+});
+
+renderer.domElement.addEventListener('pointermove', (e) => {
+  const tile = getTileFromEvent(e);
+  hoverTile = tile;
+
+  if (!isPainting || !tile) return;
+
+  if (activeTool === 'demolish') {
+    if (sim.removeMachine(tile.gx, tile.gz)) {
+      if (selectedMachine && selectedMachine.gx === tile.gx && selectedMachine.gz === tile.gz) selectMachine(null);
+      sfx.remove();
+    }
+  } else if (activeTool === 'belt') {
+    // Smart directional belt dragging!
+    if (lastBeltTile && (tile.gx !== lastBeltTile.gx || tile.gz !== lastBeltTile.gz)) {
+      const dx = tile.gx - lastBeltTile.gx;
+      const dz = tile.gz - lastBeltTile.gz;
+      if (Math.abs(dx) + Math.abs(dz) === 1) {
+        const dragDir = dx === 1 ? 0 : (dz === 1 ? 1 : (dx === -1 ? 2 : 3));
+        buildDir = dragDir;
+        // Aim the previous belt toward the newly dragged tile!
+        const prev = sim.grid[lastBeltTile.gx][lastBeltTile.gz];
+        if (prev && prev.type === 'belt' && prev.dir !== dragDir) {
+          sim.rotateMachine(prev, (dragDir - prev.dir + 4) % 4);
+        }
+        if (!sim.grid[tile.gx][tile.gz]) {
+          sim.placeMachine(tile.gx, tile.gz, 'belt', dragDir);
+          sfx.place();
+        }
+        lastBeltTile = tile;
+      }
+    }
+  }
+});
+
+window.addEventListener('pointerup', (e) => {
+  isPainting = false;
+  lastBeltTile = null;
+  if (e.button === 0 && activeTool === 'inspect' && pointerDownPos) {
+    const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+    if (moved < 6) {
+      const tile = getTileFromEvent(e);
+      if (tile && sim.grid[tile.gx][tile.gz]) {
+        selectMachine(sim.grid[tile.gx][tile.gz]);
+      } else {
+        selectMachine(null);
+      }
+    }
+  }
+  pointerDownPos = null;
+});
+
+// Prevent context menu on right-click drag
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Smooth Camera Tweening
+let camAnim = null;
+function glideCameraTo(pos, target, dur = 0.55) {
+  camAnim = {
+    t: 0, dur,
+    p0: activeCam.position.clone(),
+    p1: pos.clone(),
+    t0: controls.target.clone(),
+    t1: target.clone(),
+  };
+}
+
+function setCameraPreset(preset) {
+  if (preset === 'iso1') glideCameraTo(new THREE.Vector3(27, 25, 29), new THREE.Vector3(0, 0.5, 0.5));
+  else if (preset === 'iso2') glideCameraTo(new THREE.Vector3(-27, 25, 29), new THREE.Vector3(0, 0.5, 0.5));
+  else if (preset === 'top') glideCameraTo(new THREE.Vector3(0, 46, 5), new THREE.Vector3(0, 0, 0.5));
+}
+
+function toggleProjection() {
+  const prevPos = activeCam.position.clone();
+  const tgt = controls.target.clone();
+  isOrtho = !isOrtho;
+
+  const asp = window.innerWidth / window.innerHeight;
+  if (isOrtho) {
+    const dist = prevPos.distanceTo(tgt);
+    const halfH = Math.tan(THREE.MathUtils.degToRad(perspCam.fov / 2)) * dist;
+    orthoCam.left = -halfH * asp;
+    orthoCam.right = halfH * asp;
+    orthoCam.top = halfH;
+    orthoCam.bottom = -halfH;
+    orthoCam.zoom = 1;
+    orthoCam.position.copy(prevPos);
+    orthoCam.updateProjectionMatrix();
+    activeCam = orthoCam;
+  } else {
+    perspCam.position.copy(prevPos);
+    perspCam.aspect = asp;
+    perspCam.updateProjectionMatrix();
+    activeCam = perspCam;
+  }
+  controls.object = activeCam;
+  controls.target.copy(tgt);
+  controls.update();
+  const btn = document.getElementById('btn-proj');
+  btn.textContent = isOrtho ? 'ORTHO' : 'PERSP';
+  btn.classList.toggle('active', !isOrtho);
+  showToast(isOrtho ? 'Camera: True Isometric Orthographic' : 'Camera: Isometric Perspective');
+}
+
+/* =========================================================================
+   12. UI CONSTRUCTION, INSPECTOR PANEL, ANALYTICS & FLOATING POPUPS
+   ========================================================================= */
+const popupLayer = document.getElementById('popup-layer');
+const projVec = new THREE.Vector3();
+function spawnExportPopup(worldPos, text) {
+  projVec.copy(worldPos);
+  projVec.y += 2.3;
+  projVec.project(activeCam);
+  if (projVec.z > 1) return;
+  const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+  const el = document.createElement('div');
+  el.className = 'float-pop';
+  el.textContent = text;
+  el.style.left = `${sx}px`;
+  el.style.top = `${sy}px`;
+  popupLayer.appendChild(el);
+  setTimeout(() => el.remove(), 1480);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// Build Bottom Construction Dock
+function buildDockUI() {
+  const dock = document.getElementById('build-dock');
+  const mkBtn = (id, name, key, svg, kwText = '', extraCls = '') => {
+    const b = document.createElement('button');
+    b.className = `tool-btn ${extraCls}`;
+    b.dataset.tool = id;
+    b.title = MACHINE_DEFS[id] ? `${MACHINE_DEFS[id].name} [${key}] — ${MACHINE_DEFS[id].desc}` : `${name} [${key}]`;
+    b.innerHTML = `<span class="tool-key">${key}</span>${kwText}${svg}<span class="tool-name">${name}</span>`;
+    b.addEventListener('click', () => setTool(id));
+    dock.appendChild(b);
+  };
+
+  mkBtn('inspect', 'Inspect', 'Q', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l7.07 17 2.51-7.39L21 11.07z"/></svg>`);
+  const sep1 = document.createElement('div'); sep1.className = 'dock-sep'; dock.appendChild(sep1);
+
+  for (const [id, def] of Object.entries(MACHINE_DEFS)) {
+    const kwHtml = def.power < 0
+      ? `<span class="tool-kw gen">+${-def.power}</span>`
+      : `<span class="tool-kw">${def.power}kW</span>`;
+    mkBtn(id, def.short, def.key, def.icon, kwHtml);
+  }
+
+  const sep2 = document.createElement('div'); sep2.className = 'dock-sep'; dock.appendChild(sep2);
+  mkBtn('demolish', 'Remove', 'X', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>`, '', 'demolish');
+
+  const stack = document.createElement('div');
+  stack.className = 'action-stack';
+  stack.innerHTML = `
+    <button class="mini-act" id="btn-rotate" title="Rotate Ghost / Selected Machine (R)">&#8635; R</button>
+    <button class="mini-act" id="btn-grid" title="Toggle Floor Construction Grid (G)"># Grid</button>
+  `;
+  dock.appendChild(stack);
+
+  document.getElementById('btn-rotate').addEventListener('click', handleRotateAction);
+  document.getElementById('btn-grid').addEventListener('click', () => {
+    forceGridVisible = !forceGridVisible;
+    document.getElementById('btn-grid').classList.toggle('active', forceGridVisible);
+  });
+}
+
+function setTool(tool) {
+  activeTool = tool;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+  if (MACHINE_DEFS[tool]) {
+    rebuildGhost(tool);
+    selectMachine(null);
+  } else {
+    ghostRoot.visible = false;
+  }
+  syncControlsForMode();
+}
+
+function handleRotateAction() {
+  if (selectedMachine) {
+    sim.rotateMachine(selectedMachine, 1);
+    sfx.beep(480, 0.04, 0.04);
+    renderInspectorStatic();
+    showToast(`Rotated ${MACHINE_DEFS[selectedMachine.type].name} → ${DIRS[selectedMachine.dir].name}`);
+  } else {
+    buildDir = (buildDir + 1) % 4;
+    sfx.beep(480, 0.04, 0.04);
+    showToast(`Placement Facing: ${DIRS[buildDir].name}`);
+  }
+}
+
+// Machine Selection & Real-Time Inspector Panel
+function selectMachine(m) {
+  selectedMachine = m;
+  const panel = document.getElementById('inspector');
+  if (!m) {
+    panel.classList.add('hidden');
+    selectRing.visible = false;
+    return;
+  }
+  panel.classList.remove('hidden');
+  selectRing.position.set(m.group.position.x, 0.06, m.group.position.z);
+  selectRing.visible = true;
+  renderInspectorStatic();
+}
+
+function renderInspectorStatic() {
+  const m = selectedMachine;
+  if (!m) return;
+  const def = MACHINE_DEFS[m.type];
+  document.getElementById('insp-title').textContent = def.name;
+  document.getElementById('insp-coord').textContent = `Tile (${m.gx}, ${m.gz}) • ${DIRS[m.dir].name}`;
+
+  const body = document.getElementById('insp-body');
+  const itemOptions = (includeSpecial = false) => {
+    let opts = includeSpecial
+      ? `<option value="none">— None (Pass Straight) —</option><option value="any_raw">Any Raw Material</option><option value="any_crate">Any Packaged Crate</option>`
+      : '';
+    for (const [k, it] of Object.entries(ITEMS)) {
+      opts += `<option value="${k}">${it.name}</option>`;
+    }
+    return opts;
+  };
+
+  let specificHtml = '';
+  if (m.type === 'dispenser') {
+    specificHtml = `
+      <div class="ctrl-card">
+        <div class="sec-lbl"><span>Dispenser Output</span></div>
+        <select class="insp-select" id="cfg-spawn-item">
+          <option value="iron_ore">Iron Billet (Raw)</option>
+          <option value="copper_ore">Copper Billet (Raw)</option>
+          <option value="polymer">Polymer Resin (Raw)</option>
+        </select>
+        <div class="sec-lbl" style="margin-top:4px"><span>Feed Interval</span><span id="cfg-rate-lbl">${m.spawnInterval.toFixed(1)}s</span></div>
+        <input class="insp-range" type="range" id="cfg-spawn-rate" min="0.7" max="6.0" step="0.1" value="${m.spawnInterval}">
+      </div>`;
+  } else if (m.type === 'sorter') {
+    specificHtml = `
+      <div class="ctrl-card">
+        <div class="sec-lbl"><span style="color:#60a5fa">&#9664; Left Exit Filter</span><span id="sort-cnt-l">0</span></div>
+        <select class="insp-select" id="cfg-rule-l">${itemOptions(true)}</select>
+        <div class="sec-lbl" style="margin-top:4px"><span style="color:#fb923c">Right Exit Filter &#9654;</span><span id="sort-cnt-r">0</span></div>
+        <select class="insp-select" id="cfg-rule-r">${itemOptions(true)}</select>
+        <div class="sec-lbl" style="margin-top:2px"><span style="color:#4ade80">&#9650; Unmatched &rarr; Straight</span><span id="sort-cnt-s">0</span></div>
+      </div>`;
+  } else if (m.type === 'robot_arm') {
+    specificHtml = `
+      <div class="ctrl-card">
+        <div class="sec-lbl"><span>Arm Swing Kinematics</span></div>
+        <div class="tier-row" id="cfg-swing">
+          <button class="tier-btn ${m.swingMode==='left'?'active':''}" data-swing="left">90&deg; Left</button>
+          <button class="tier-btn ${m.swingMode==='straight'?'active':''}" data-swing="straight">180&deg; Fwd</button>
+          <button class="tier-btn ${m.swingMode==='right'?'active':''}" data-swing="right">90&deg; Right</button>
+        </div>
+      </div>`;
+  } else if (m.type === 'assembler') {
+    let recOpts = '';
+    for (const [id, r] of Object.entries(ASSEMBLER_RECIPES)) {
+      recOpts += `<option value="${id}">${r.name} (${ITEMS[r.inputs[0]].short} + ${ITEMS[r.inputs[1]].short})</option>`;
+    }
+    specificHtml = `
+      <div class="ctrl-card">
+        <div class="sec-lbl"><span>Assembly Recipe</span></div>
+        <select class="insp-select" id="cfg-recipe">${recOpts}</select>
+        <div class="sec-lbl" style="margin-top:4px"><span>Input Inventory Buffers</span><button class="cam-btn" id="btn-flush-asm">Flush</button></div>
+        <div id="insp-asm-buffers"></div>
+      </div>`;
+  } else if (m.type === 'storage') {
+    specificHtml = `
+      <div class="ctrl-card">
+        <div class="sec-lbl"><span>Warehouse Operation Mode</span></div>
+        <div class="tier-row" style="grid-template-columns:1fr 1fr" id="cfg-stor-mode">
+          <button class="tier-btn ${m.storageMode==='export'?'active':''}" data-smode="export">Export &amp; Sell</button>
+          <button class="tier-btn ${m.storageMode==='buffer'?'active':''}" data-smode="buffer">Buffer Rack</button>
+        </div>
+        <div class="sec-lbl" style="margin-top:4px"><span>Stored Inventory</span><span id="insp-stor-cap">0 / 12</span></div>
+        <div id="insp-stor-list" style="display:flex;flex-direction:column;gap:4px"></div>
+      </div>`;
+  }
+
+  const speedTierHtml = m.type !== 'generator' && m.type !== 'storage' ? `
+    <div class="ctrl-card">
+      <div class="sec-lbl"><span>Machine Drive Speed</span><span>Power Mult</span></div>
+      <div class="tier-row" id="cfg-tier">
+        ${SPEED_TIERS.map(t => `<button class="tier-btn ${m.speedTier===t.id?'active':''}" data-tier="${t.id}">${t.label}</button>`).join('')}
+      </div>
+    </div>` : '';
+
+  body.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span class="state-badge st-idle" id="insp-badge"><span class="dot"></span><span id="insp-state-txt">IDLE</span></span>
+      <span style="font-size:10.5px;color:var(--muted)">${def.desc.split(';')[0]}</span>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-box-lbl">Power</div><div class="stat-box-val" id="insp-kw">0 kW</div></div>
+      <div class="stat-box"><div class="stat-box-lbl">Processed</div><div class="stat-box-val" id="insp-proc">0</div></div>
+    </div>
+    <div class="prog-track"><div class="prog-fill" id="insp-prog" style="width:0%"></div></div>
+    ${specificHtml}
+    ${speedTierHtml}
+    <div class="insp-actions">
+      <button class="insp-act-btn" id="insp-rot">&#8635; Rotate</button>
+      <button class="insp-act-btn" id="insp-pause">${m.paused ? '&#9654; Resume' : '&#9208; Pause'}</button>
+      <button class="insp-act-btn danger" id="insp-del">&#10005; Remove</button>
+    </div>
+  `;
+
+  // Bind Machine-Specific Config Listeners
+  if (m.type === 'dispenser') {
+    const sel = document.getElementById('cfg-spawn-item');
+    sel.value = m.spawnItem;
+    sel.addEventListener('change', () => { m.spawnItem = sel.value; sim.updateDispenserVisual(m); });
+    const rng = document.getElementById('cfg-spawn-rate');
+    rng.addEventListener('input', () => {
+      m.spawnInterval = parseFloat(rng.value);
+      document.getElementById('cfg-rate-lbl').textContent = `${m.spawnInterval.toFixed(1)}s`;
+    });
+  } else if (m.type === 'sorter') {
+    const sL = document.getElementById('cfg-rule-l');
+    const sR = document.getElementById('cfg-rule-r');
+    sL.value = m.ruleLeft; sR.value = m.ruleRight;
+    sL.addEventListener('change', () => { m.ruleLeft = sL.value; });
+    sR.addEventListener('change', () => { m.ruleRight = sR.value; });
+  } else if (m.type === 'robot_arm') {
+    document.querySelectorAll('#cfg-swing .tier-btn').forEach(b => b.addEventListener('click', () => {
+      m.swingMode = b.dataset.swing;
+      sim.refreshAllBeltConnections();
+      renderInspectorStatic();
+    }));
+  } else if (m.type === 'assembler') {
+    const sel = document.getElementById('cfg-recipe');
+    sel.value = m.recipeId;
+    sel.addEventListener('change', () => { m.recipeId = sel.value; m.buffers = {}; renderInspectorStatic(); });
+    document.getElementById('btn-flush-asm').addEventListener('click', () => { m.buffers = {}; showToast('Assembler buffers flushed'); });
+  } else if (m.type === 'storage') {
+    document.querySelectorAll('#cfg-stor-mode .tier-btn').forEach(b => b.addEventListener('click', () => {
+      m.storageMode = b.dataset.smode;
+      sim.refreshStorageVisuals(m);
+      renderInspectorStatic();
+    }));
+  }
+
+  document.querySelectorAll('#cfg-tier .tier-btn').forEach(b => b.addEventListener('click', () => {
+    sim.setMachineTier(m, parseInt(b.dataset.tier, 10));
+    renderInspectorStatic();
+  }));
+
+  document.getElementById('insp-rot').addEventListener('click', handleRotateAction);
+  document.getElementById('insp-pause').addEventListener('click', () => { m.paused = !m.paused; renderInspectorStatic(); });
+  document.getElementById('insp-del').addEventListener('click', () => {
+    sim.removeMachine(m.gx, m.gz);
+    selectMachine(null);
+    sfx.remove();
+  });
+
+  updateInspectorLive();
+}
+
+function updateInspectorLive() {
+  const m = selectedMachine;
+  if (!m) return;
+  const def = MACHINE_DEFS[m.type];
+  const badge = document.getElementById('insp-badge');
+  const stTxt = document.getElementById('insp-state-txt');
+  if (!badge) return;
+
+  let cls = 'st-idle', txt = 'IDLE';
+  if (m.paused) { cls = 'st-error'; txt = 'PAUSED'; }
+  else if (sim.powerFactor < 0.99 && m.type !== 'generator') { cls = 'st-error'; txt = 'LOW POWER'; }
+  else if (m.state === 'running') { cls = 'st-running'; txt = 'RUNNING'; }
+  else if (m.state === 'blocked') { cls = 'st-blocked'; txt = 'BOTTLENECK'; }
+  badge.className = `state-badge ${cls}`;
+  stTxt.textContent = txt;
+
+  const kwEl = document.getElementById('insp-kw');
+  if (def.power < 0) {
+    kwEl.textContent = m.paused ? '0 kW' : `+${-def.power} kW`;
+    kwEl.style.color = '#4ade80';
+  } else {
+    const active = (m.state === 'running' || m.type === 'belt') ? 1.0 : 0.25;
+    const kw = m.paused ? 0 : Math.round(def.power * SPEED_TIERS[m.speedTier].power * active);
+    kwEl.textContent = `${kw} kW`;
+    kwEl.style.color = '#f1f5f9';
+  }
+  document.getElementById('insp-proc').textContent = m.processed;
+
+  let prog = m.progress * 100;
+  if (m.type === 'dispenser') prog = (m.spawnTimer / m.spawnInterval) * 100;
+  else if (m.type === 'storage') prog = (m.storedItems.length / m.storageCap) * 100;
+  else if (m.type === 'generator') prog = m.paused ? 0 : 100;
+  else if (m.type === 'robot_arm') prog = m.armState === 'idle' ? 0 : m.armT * 100;
+  document.getElementById('insp-prog').style.width = `${Math.min(100, Math.max(0, prog))}%`;
+
+  if (m.type === 'sorter') {
+    document.getElementById('sort-cnt-l').textContent = m.sortCounts.left;
+    document.getElementById('sort-cnt-r').textContent = m.sortCounts.right;
+    document.getElementById('sort-cnt-s').textContent = m.sortCounts.straight;
+  } else if (m.type === 'assembler') {
+    const rec = ASSEMBLER_RECIPES[m.recipeId];
+    const el = document.getElementById('insp-asm-buffers');
+    el.innerHTML = rec.inputs.map(k => {
+      const cnt = m.buffers[k] || 0;
+      const pips = [0, 1, 2, 3].map(i => `<span class="buf-pip ${i < cnt ? 'filled' : ''}"></span>`).join('');
+      return `<div class="buf-row"><span style="display:flex;align-items:center;gap:6px"><span class="item-dot" style="background:${ITEMS[k].color}"></span>${ITEMS[k].name}</span><span class="buf-pips">${pips}</span></div>`;
+    }).join('');
+  } else if (m.type === 'storage') {
+    document.getElementById('insp-stor-cap').textContent = `${m.storedItems.length} / ${m.storageCap}`;
+    const counts = {};
+    for (const it of m.storedItems) counts[it.type] = (counts[it.type] || 0) + 1;
+    const entries = Object.entries(counts);
+    document.getElementById('insp-stor-list').innerHTML = entries.length === 0
+      ? `<div style="color:var(--muted);font-size:10.5px;padding:3px">Warehouse bay empty</div>`
+      : entries.map(([k, v]) => `<div class="buf-row"><span style="display:flex;align-items:center;gap:6px"><span class="item-dot" style="background:${ITEMS[k].color}"></span>${ITEMS[k].name}</span><b style="font-family:var(--mono)">${v}</b></div>`).join('');
+  }
+}
+
+// Top Bar & Analytics Drawer Live Updates
+let fpsSmooth = 60;
+function updateHUD() {
+  // Power Grid KPI
+  const pwrEl = document.getElementById('kpi-power');
+  const effEl = document.getElementById('kpi-eff');
+  const barEl = document.getElementById('power-bar');
+  const dem = Math.round(sim.powerDemand);
+  const cap = Math.round(sim.powerCapacity);
+  const ratio = cap > 0 ? dem / cap : 1;
+  pwrEl.textContent = `${dem} / ${cap} kW`;
+  const effPct = Math.round(sim.powerFactor * 100);
+  effEl.textContent = `${effPct}%`;
+
+  barEl.style.width = `${Math.min(100, ratio * 100)}%`;
+  if (sim.powerFactor < 0.99) {
+    barEl.style.background = '#ef4444';
+    pwrEl.className = 'kpi-val red';
+    effEl.className = 'kpi-val red';
+  } else if (ratio > 0.82) {
+    barEl.style.background = '#f59e0b';
+    pwrEl.className = 'kpi-val amber';
+    effEl.className = 'kpi-val amber';
+  } else {
+    barEl.style.background = '#22c55e';
+    pwrEl.className = 'kpi-val';
+    effEl.className = 'kpi-val green';
+  }
+
+  // Output Rate & Sparkline
+  const rate = sim.getOverallOutputPerMin();
+  document.getElementById('kpi-rate').textContent = `${rate.toFixed(1)} /m`;
+  const maxR = Math.max(10, ...sim.rateHistory);
+  const pts = sim.rateHistory.map((v, i) => {
+    const x = (i / (sim.rateHistory.length - 1)) * 52;
+    const y = 20 - (v / maxR) * 18;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  document.getElementById('spark-poly').setAttribute('points', pts);
+
+  // Shipped & Revenue
+  document.getElementById('kpi-shipped').textContent = `${sim.totalShipped} • $${sim.totalRevenue.toLocaleString()}`;
+
+  // Bottleneck / Brownout Status Pill
+  const bnBtn = document.getElementById('btn-bottleneck');
+  const bnTxt = document.getElementById('bn-text');
+  if (sim.powerFactor < 0.99) {
+    bnBtn.className = 'pill-btn status-err';
+    bnTxt.textContent = `BROWNOUT (${effPct}%)`;
+  } else if (sim.bottlenecks.length > 0) {
+    bnBtn.className = 'pill-btn status-warn';
+    bnTxt.textContent = `${sim.bottlenecks.length} BOTTLENECK${sim.bottlenecks.length > 1 ? 'S' : ''}`;
+  } else {
+    bnBtn.className = 'pill-btn status-ok';
+    bnTxt.textContent = 'FLOW OPTIMAL';
+  }
+
+  // Analytics Drawer (only update DOM when visible!)
+  const drawer = document.getElementById('stats-drawer');
+  if (!drawer.classList.contains('hidden')) {
+    document.getElementById('stats-meta').textContent =
+      `${Math.round(fpsSmooth)} FPS • ${sim.machines.length} Machines • ${sim.countActiveItems()} Active Items`;
+
+    const istats = sim.getItemStats();
+    const rows = Object.keys(ITEMS)
+      .filter(k => istats[k] && (istats[k].prod > 0.05 || istats[k].used > 0.05 || istats[k].ship > 0.05))
+      .map(k => `<tr>
+        <td><span class="item-dot" style="background:${ITEMS[k].color};margin-right:5px;vertical-align:middle"></span>${ITEMS[k].short}</td>
+        <td class="num" style="color:#38bdf8">${istats[k].prod.toFixed(1)}</td>
+        <td class="num" style="color:#fbbf24">${istats[k].used.toFixed(1)}</td>
+        <td class="num" style="color:#4ade80">${istats[k].ship.toFixed(1)}</td>
+      </tr>`).join('');
+    document.getElementById('stats-prod-body').innerHTML = rows || `<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:6px">Waiting for flow...</td></tr>`;
+
+    const pwrMap = {};
+    for (const m of sim.machines) {
+      if (!pwrMap[m.type]) pwrMap[m.type] = { qty: 0, kw: 0 };
+      pwrMap[m.type].qty++;
+      const def = MACHINE_DEFS[m.type];
+      if (!m.paused) {
+        if (def.power < 0) pwrMap[m.type].kw += def.power;
+        else {
+          const act = (m.state === 'running' || m.type === 'belt') ? 1.0 : 0.25;
+          pwrMap[m.type].kw += def.power * SPEED_TIERS[m.speedTier].power * act;
+        }
+      }
+    }
+    document.getElementById('stats-kw-sum').textContent = `${dem} / ${cap} kW`;
+    document.getElementById('stats-power-body').innerHTML = Object.entries(pwrMap).map(([t, d]) => {
+      const kwStr = d.kw < 0 ? `<span style="color:#4ade80">+${Math.round(-d.kw)} kW</span>` : `${Math.round(d.kw)} kW`;
+      return `<tr><td>${MACHINE_DEFS[t].short}</td><td class="num">${d.qty}</td><td class="num">${kwStr}</td></tr>`;
+    }).join('');
+  }
+
+  updateInspectorLive();
+}
+
+/* =========================================================================
+   13. EVENT BINDINGS & KEYBOARD SHORTCUTS
+   ========================================================================= */
+buildDockUI();
+setTool('inspect');
+
+// Speed buttons
+document.querySelectorAll('#speed-ctrl .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const sp = parseFloat(btn.dataset.speed);
+    sim.simSpeed = sp;
+    document.querySelectorAll('#speed-ctrl .seg-btn').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.speed) === sp));
+  });
+});
+
+// Bottleneck Focus Button
+document.getElementById('btn-bottleneck').addEventListener('click', () => {
+  if (sim.powerFactor < 0.99) {
+    showToast('Power Overload! Build another Power Substation [0].');
+    setTool('generator');
+    return;
+  }
+  if (sim.bottlenecks.length === 0) {
+    showToast('All production lines are flowing smoothly.');
+    return;
+  }
+  const bn = sim.bottlenecks[sim.bnCycleIdx % sim.bottlenecks.length];
+  sim.bnCycleIdx++;
+  selectMachine(bn);
+  const tgt = new THREE.Vector3(bn.group.position.x, 0.5, bn.group.position.z);
+  const offset = activeCam.position.clone().sub(controls.target);
+  if (offset.length() > 28) offset.setLength(24);
+  glideCameraTo(tgt.clone().add(offset), tgt, 0.45);
+  showToast(`Focused Bottleneck: ${MACHINE_DEFS[bn.type].name} at (${bn.gx}, ${bn.gz})`);
+});
+
+// Layout Presets
+document.getElementById('preset-select').addEventListener('change', (e) => {
+  loadPreset(e.target.value);
+  const names = { default: 'Mecha & Servo Plant', sorting_hub: 'Dual Sorting Complex', sandbox: 'Empty Factory Floor' };
+  showToast(`Loaded: ${names[e.target.value]}`);
+});
+
+// Analytics Drawer & Inspector Close
+document.getElementById('btn-stats').addEventListener('click', () => {
+  const d = document.getElementById('stats-drawer');
+  d.classList.toggle('hidden');
+  document.getElementById('btn-stats').classList.toggle('active', !d.classList.contains('hidden'));
+  updateHUD();
+});
+document.getElementById('btn-close-stats').addEventListener('click', () => {
+  document.getElementById('stats-drawer').classList.add('hidden');
+  document.getElementById('btn-stats').classList.remove('active');
+});
+document.getElementById('btn-close-insp').addEventListener('click', () => selectMachine(null));
+
+// Audio toggle
+document.getElementById('btn-audio').addEventListener('click', () => {
+  const on = sfx.toggle();
+  const btn = document.getElementById('btn-audio');
+  btn.classList.toggle('active', on);
+  document.getElementById('ico-audio').innerHTML = on
+    ? `<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>`
+    : `<path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>`;
+  showToast(on ? 'Industrial Audio: Enabled' : 'Industrial Audio: Muted');
+});
+
+// Camera Preset & Projection Buttons
+document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => setCameraPreset(b.dataset.cam)));
+document.getElementById('btn-proj').addEventListener('click', toggleProjection);
+
+// Keyboard Hotkeys
+let lastNonZeroSpeed = 1.0;
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k === 'q' || k === 'escape') { setTool('inspect'); selectMachine(null); }
+  else if (k === 'x' || k === 'delete') setTool('demolish');
+  else if (k === 'r') handleRotateAction();
+  else if (k === 'g') {
+    forceGridVisible = !forceGridVisible;
+    document.getElementById('btn-grid').classList.toggle('active', forceGridVisible);
+  }
+  else if (k === ' ') {
+    e.preventDefault();
+    if (sim.simSpeed > 0) { lastNonZeroSpeed = sim.simSpeed; sim.simSpeed = 0; }
+    else sim.simSpeed = lastNonZeroSpeed || 1;
+    document.querySelectorAll('#speed-ctrl .seg-btn').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.speed) === sim.simSpeed));
+  } else {
+    for (const [id, def] of Object.entries(MACHINE_DEFS)) {
+      if (def.key === k) { setTool(id); break; }
+    }
+  }
+});
+
+// Window Resize
+window.addEventListener('resize', () => {
+  const w = window.innerWidth, h = window.innerHeight, asp = w / h;
+  renderer.setSize(w, h);
+  perspCam.aspect = asp;
+  perspCam.updateProjectionMatrix();
+  const halfH = (orthoCam.top - orthoCam.bottom) / 2;
+  orthoCam.left = -halfH * asp;
+  orthoCam.right = halfH * asp;
+  orthoCam.updateProjectionMatrix();
+});
+
+/* =========================================================================
+   14. MAIN ANIMATION LOOP (TARGETING 60 FPS)
+   ========================================================================= */
+loadPreset('default');
+
+let prevTime = performance.now();
+let lastHudUpdate = 0;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const rawDt = Math.min(0.1, (now - prevTime) / 1000);
+  prevTime = now;
+  if (rawDt > 0) fpsSmooth += (1 / rawDt - fpsSmooth) * 0.08;
+
+  // Step Factory Simulation & Particles
+  sim.step(rawDt, now * 0.001);
+  particles.update(Math.min(rawDt, 0.05) * Math.max(0.25, sim.simSpeed));
+
+  // Smooth Camera Tween
+  if (camAnim) {
+    camAnim.t += rawDt / camAnim.dur;
+    const t = Math.min(1, camAnim.t);
+    const ease = 1 - Math.pow(1 - t, 3);
+    activeCam.position.lerpVectors(camAnim.p0, camAnim.p1, ease);
+    controls.target.lerpVectors(camAnim.t0, camAnim.t1, ease);
+    if (t >= 1) camAnim = null;
+  }
+  controls.update();
+
+  // Floor Grid Opacity Fade
+  const targetGridOp = (forceGridVisible || activeTool !== 'inspect') ? 0.28 : 0.09;
+  gridOverlay.material.opacity += (targetGridOp - gridOverlay.material.opacity) * 0.14;
+
+  // Ghost Preview & Hover Feedback
+  if (hoverTile) {
+    const wp = gridToWorld(hoverTile.gx, hoverTile.gz);
+    const occupied = !!sim.grid[hoverTile.gx][hoverTile.gz];
+    if (MACHINE_DEFS[activeTool]) {
+      ghostRoot.visible = true;
+      ghostRoot.position.set(wp.x, 0, wp.z);
+      ghostRoot.rotation.y = -buildDir * Math.PI / 2;
+      updateGhostValidity(!occupied);
+      hoverBox.visible = true;
+      hoverBox.position.set(wp.x, 0.04, wp.z);
+      hoverBox.material.color.setHex(occupied ? 0xef4444 : 0x22c55e);
+    } else if (activeTool === 'demolish') {
+      ghostRoot.visible = false;
+      hoverBox.visible = occupied;
+      hoverBox.position.set(wp.x, 0.04, wp.z);
+      hoverBox.material.color.setHex(0xef4444);
+    } else {
+      ghostRoot.visible = false;
+      hoverBox.visible = occupied;
+      hoverBox.position.set(wp.x, 0.04, wp.z);
+      hoverBox.material.color.setHex(0x38bdf8);
+    }
+  } else {
+    ghostRoot.visible = false;
+    hoverBox.visible = false;
+  }
+
+  // Pulse selection ring subtly
+  if (selectRing.visible) {
+    selectRing.material.opacity = 0.65 + 0.30 * Math.sin(now * 0.006);
+  }
+
+  // Throttled HUD updates (5x/sec -> silky smooth 60 FPS canvas with zero DOM thrash!)
+  if (now - lastHudUpdate > 200) {
+    lastHudUpdate = now;
+    updateHUD();
+  }
+
+  renderer.render(scene, activeCam);
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

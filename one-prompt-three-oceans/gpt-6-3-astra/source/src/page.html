@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3444">
+<title>Breakwater — Ocean Simulator</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="ocean" aria-label="Interactive ocean. W and S control throttle, A and D steer, drag to look around."></canvas>
+<div id="hud">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 56 46" class="logo" aria-hidden="true"><path fill="currentColor" d="M1 30C16 32 14 5 34 4c10-.5 18 6 20 15-4-4-9-6-13-5-7 1-6 9 .6 10.5C29 28 27 15 34 11 22 15 22 38 1 30Z"/><path fill="currentColor" d="M1 35c13 4 19-8 29-7 8 0 13 8 24 2-8 12-18 4-25 4-10 0-17 12-28 1Z"/></svg>
+      <div><h1>Breakwater</h1><div class="subtitle">Ocean Simulator</div></div>
+    </div>
+    <nav aria-label="Simulation tools">
+      <button id="pause" title="Pause (Space)" aria-label="Pause" data-icon="pause"></button>
+      <button id="sound" title="Enable audio (M)" aria-label="Enable audio" data-icon="mute"></button>
+      <button id="help" title="Controls (?)" aria-label="Controls" data-icon="keys"></button>
+      <button id="full" title="Full screen (F)" aria-label="Full screen" data-icon="expand"></button>
+    </nav>
+  </header>
+  <aside id="panel">
+    <div class="bar">
+      <button id="toggle" aria-expanded="true" aria-controls="settings"><i data-icon="sliders"></i>Conditions<i data-icon="down"></i></button>
+      <button id="reset" aria-label="Reset conditions" title="Reset conditions" data-icon="reset"></button>
+    </div>
+    <div id="settings">
+      <div class="segmented" id="presets" role="group" aria-label="Weather preset">
+        <button data-preset="Calm">Calm</button><button data-preset="Breeze" aria-pressed="true">Breeze</button><button data-preset="Storm">Storm</button>
+      </div>
+      <div id="parameters"></div>
+    </div>
+  </aside>
+  <section id="instruments" aria-label="Instruments">
+    <div class="dial">
+      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="none" stroke="#e6ffff" opacity=".55"/><g id="ticks"></g>
+      <text x="50" y="19">N</text><text x="84" y="54">E</text><text x="50" y="88">S</text><text x="16" y="54">W</text>
+      <g id="needle"><path d="M50 23 59 59 50 53 41 59Z" fill="#69f4dd"/><path d="M50 23 50 53 41 59Z" fill="#bcfff2"/><path d="M50 77 43 62 50 57 57 62Z" fill="#f0f7f6"/></g></svg>
+    </div>
+    <div class="data"><div><b id="speed">0.0</b> <small>kn</small></div><div id="heading">000° N</div></div>
+  </section>
+  <div id="switch" role="group" aria-label="Camera mode">
+    <button data-view="Chase" aria-pressed="true"><i data-icon="boat"></i>Chase</button>
+    <button data-view="Helm"><i data-icon="wheel"></i>Helm</button>
+    <button data-view="Underwater"><i data-icon="waves"></i>Underwater</button>
+  </div>
+  <div id="keys"><span><kbd>W</kbd><kbd>S</kbd> Throttle</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><i data-icon="mouse"></i> Orbit</span></div>
+  <div id="pad"><div><button data-key="a" aria-label="Steer left" data-icon="left"></button><button data-key="d" aria-label="Steer right" data-icon="right"></button></div><div><button data-key="s" aria-label="Reverse" data-icon="down"></button><button data-key="w" aria-label="Forward" data-icon="up"></button></div></div>
+  <div id="message" role="status" hidden></div>
+</div>
+<dialog id="guide">
+  <form method="dialog"><button title="Close" aria-label="Close" data-icon="close"></button></form>
+  <h2>Controls</h2>
+  <dl>
+    <dt>Throttle / reverse</dt><dd><kbd>W</kbd><kbd>S</kbd></dd>
+    <dt>Steer</dt><dd><kbd>A</kbd><kbd>D</kbd></dd>
+    <dt>Look around / zoom</dt><dd>Drag / scroll</dd>
+    <dt>Cycle camera</dt><dd><kbd>C</kbd></dd>
+    <dt>Reset boat and camera</dt><dd><kbd>R</kbd></dd>
+    <dt>Pause / resume</dt><dd><kbd>Space</kbd></dd>
+    <dt>Sound / full screen</dt><dd><kbd>M</kbd><kbd>F</kbd></dd>
+    <dt>Hide / show instruments</dt><dd><kbd>H</kbd></dd>
+  </dl>
+  <button id="home"><i data-icon="reset"></i> Return to start</button>
+</dialog>
+<div id="load"><div>Breakwater</div><span>Preparing the ocean…</span></div>
+<script>/*GAME*/</script>
+</body></html>
