@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" data-poster-ready="false"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Load Path: structural collapse simulator</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:rgba(19,20,21,.86);--bg2:#222426;--line:rgba(255,255,255,.09);--tx:#ece9e3;--mut:#a5a199;--acc:#ff7a1a;--ok:#63c37a;--warn:#f3c233;--bad:#ff4a3d;--r:7px;--f:"Bahnschrift","DIN Alternate","Roboto Condensed","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#0c0d0e;color:var(--tx);font:14px/1.4 var(--f);-webkit-font-smoothing:antialiased}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button,select,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.panel{position:fixed;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(10px)}
+#top{top:12px;left:12px;right:12px;height:46px;display:flex;align-items:center;padding:0 6px 0 14px;gap:4px}
+#top h1{font-size:17px;font-weight:600;margin-right:12px;white-space:nowrap}
+.sel{background:var(--bg2);border:1px solid var(--line);border-radius:5px;height:32px;padding:0 8px;max-width:170px}
+.seg{display:flex;background:rgba(0,0,0,.28);border-radius:6px;padding:2px}.seg button{height:30px;padding:0 11px;border-radius:5px;color:var(--mut);white-space:nowrap}.seg button:hover{color:var(--tx)}.seg button.on{background:#3a3d40;color:#fff}
+.sp{flex:1}.btn{height:32px;padding:0 13px;border-radius:5px;background:#34373a;white-space:nowrap}.btn:hover{background:#43474a}.btn.pri{background:var(--acc);color:#190c02;font-weight:600}.btn.pri:hover{background:#ff9242}.btn:disabled{opacity:.4;cursor:default}
+.lab{color:var(--mut);font-size:13px;margin:0 6px 0 8px;white-space:nowrap}
+#tools{left:12px;top:70px;width:204px;padding:6px}
+#tools button.t{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 9px;border-radius:5px;color:#d5d1c9;text-align:left}#tools button.t:hover{background:rgba(255,255,255,.07)}#tools button.t.on{background:var(--acc);color:#190c02;font-weight:600}
+#tools svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}#tools kbd{margin-left:auto;font:12px var(--f);opacity:.55}
+#opt{padding:9px 9px 6px;border-top:1px solid var(--line);margin-top:6px;display:none}#opt.show{display:block}
+.row{display:flex;justify-content:space-between;gap:8px;margin:7px 0 3px;color:var(--mut);font-size:13px}.row b{color:var(--tx);font-weight:500;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;width:100%;height:20px;background:none;cursor:pointer;display:block}input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--acc) var(--p,50%),#45494c var(--p,50%))}input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#45494c}input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#f4f0e8;border:0}input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#f4f0e8}
+#right{right:12px;top:70px;width:264px;padding:12px 14px;max-height:calc(100vh - 190px);overflow:auto;scrollbar-width:thin;scrollbar-color:#555 transparent}
+#right h2{font-size:15px;font-weight:600;margin-bottom:2px}#right section+section{border-top:1px solid var(--line);margin-top:12px;padding-top:11px}.sub{color:var(--mut);font-size:13px}
+.meter{height:7px;border-radius:4px;margin:8px 0 3px;position:relative}.meter i{position:absolute;top:-3px;width:3px;height:13px;background:#fff;border-radius:2px;transform:translateX(-1px)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:13px;margin-top:8px}.kv span{color:var(--mut)}.kv b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.links{margin-top:8px;font-size:13px}.links div{display:flex;justify-content:space-between;padding:2px 0;color:var(--mut)}.links b{color:var(--tx);font-weight:500;font-variant-numeric:tabular-nums}
+#bot{left:50%;transform:translateX(-50%);bottom:14px;width:min(860px,calc(100vw - 24px));padding:8px 12px 9px}
+#tl{position:relative;height:22px;margin:0 2px 5px;cursor:pointer;touch-action:none}#tl canvas{width:100%;height:100%;display:block;border-radius:3px}#ph{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;pointer-events:none}
+.tr{display:flex;align-items:center;gap:6px}.ic{width:36px;height:34px;border-radius:5px;display:grid;place-items:center;background:#34373a}.ic:hover{background:#43474a}.ic svg{width:17px;height:17px;fill:currentColor}#play{background:var(--acc);color:#190c02;width:46px}
+#tm{font-variant-numeric:tabular-nums;min-width:62px;text-align:center}.spd{width:150px}
+#msg{left:50%;bottom:122px;transform:translateX(-50%);padding:8px 15px;max-width:min(620px,90vw);text-align:center;transition:opacity .35s;pointer-events:none}
+#perf{left:12px;bottom:14px;padding:9px 12px;font-size:12.5px;width:204px;font-variant-numeric:tabular-nums}#perf .kv{font-size:12.5px;margin-top:4px}#perf canvas{width:100%;height:30px;display:block}
+#pal{left:12px;top:70px;width:220px;padding:10px;display:none}#pal .g{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0}#pal .g button{height:33px;border-radius:5px;background:#2c2f31;font-size:13px;padding:0 6px}#pal .g button:hover{background:#3b3f42}#pal .g button.on{background:var(--acc);color:#190c02;font-weight:600}
+body.build #tools,body.build #bot,body.build #perf{display:none}body.build #pal{display:block}
+[hidden]{display:none!important}body.clean .panel:not(#keep){display:none}
+#lv{display:flex;align-items:center;gap:6px;margin:8px 0}#lv b{flex:1;text-align:center;font-weight:500}
+#load{position:fixed;inset:0;background:#0f1011;display:grid;place-items:center;z-index:9;transition:opacity .6s}#load p{color:var(--mut);margin-top:6px}#load h1{font-size:30px;font-weight:600}
+#help{inset:0;margin:auto;width:min(680px,92vw);height:fit-content;max-height:88vh;overflow:auto;padding:22px 26px;display:none;z-index:5}#help.show{display:block}#help h2{font-size:21px;margin-bottom:8px}#help p{margin:8px 0;color:#cfcac1;max-width:62ch}#help .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 26px;margin:12px 0;font-size:13.5px}#help .cols div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}#help .cols span{color:var(--mut)}
+@media(max-width:1180px){#top h1,.lab.h{display:none}}@media(max-width:900px){#right{display:none}#top{overflow-x:auto}#perf{display:none}#tools{width:52px}#tools .t span,#tools kbd{display:none}#tools:has(#opt.show){width:170px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="c" tabindex="0" aria-label="3D view of the building"></canvas>
+<div id="load"><div style="text-align:center"><h1>Load Path</h1><p id="lt">Preparing materials</p></div></div>
+<header id="top" class="panel"><h1>Load Path</h1><select id="preset" class="sel" aria-label="Building"></select>
+<div class="seg" id="mode"><button data-m="test" class="on">Test</button><button data-m="build">Build</button></div>
+<span class="lab h">View</span><div class="seg" id="vis"><button data-v="0" class="on">Realistic</button><button data-v="1">Stress</button><button data-v="2">Load paths</button></div>
+<span class="sp"></span><span class="lab h">Camera</span><select id="camsel" class="sel" aria-label="Camera"><option value="orbit">Orbit</option><option value="street">Street level</option><option value="top">Overhead</option><option value="inside">Inside</option><option value="cine">Cinematic</option></select>
+<select id="tod" class="sel" aria-label="Lighting"></select><button class="btn" id="hbtn">Help</button><button class="btn pri" id="reset">Reset</button></header>
+<nav id="tools" class="panel" aria-label="Tools"><div id="tl2"></div><div id="opt"></div></nav>
+<aside id="pal" class="panel"><h2 style="font-size:15px;font-weight:600">Components</h2><div class="g" id="pg"></div><div class="row"><span>Material</span></div><select id="pm" class="sel" style="width:100%;max-width:none"></select>
+<div class="row"><span>Storey</span></div><div id="lv"><button class="ic" id="ld" aria-label="Storey down">−</button><b id="ll">1</b><button class="ic" id="lu" aria-label="Storey up">+</button></div>
+<div style="display:flex;gap:6px;margin-top:6px"><button class="btn" id="und" style="flex:1">Undo</button><button class="btn" id="ers" style="flex:1">Erase</button></div><button class="btn pri" id="go" style="width:100%;margin-top:8px;height:36px">Test this building</button><p class="sub" id="pinfo" style="margin-top:9px"></p></aside>
+<aside id="right" class="panel"><section id="insp"></section><section><div class="row" style="margin-top:0"><span>Gravity</span><b id="gv"></b></div><input type="range" id="gr" min="0" max="25" step="0.1" value="9.81" aria-label="Gravity"><div class="row"><span>Material strength</span><b id="sv"></b></div><input type="range" id="st" min="0.1" max="3" step="0.05" value="1" aria-label="Material strength"><button class="btn" id="df" hidden style="margin-top:12px">Restore normal values</button></section>
+<section><h2>Scenarios</h2><div id="scen" style="display:grid;gap:5px;margin-top:8px"></div></section></aside>
+<footer id="bot" class="panel"><div id="tl" role="slider" aria-label="Recording position" tabindex="0"><canvas id="tlc"></canvas><div id="ph"></div></div><div class="tr"><button class="ic" id="rw" title="Replay from the start (Home)" aria-label="Replay from start"><svg viewBox="0 0 20 20"><path d="M4 4h2.5v12H4zM17 4v12L7.5 10z"/></svg></button><button class="ic" id="play" title="Pause or play (Space)" aria-label="Pause"></button><button class="ic" id="step" title="Advance one step (.)" aria-label="Advance one step"><svg viewBox="0 0 20 20"><path d="M4 4l8 6-8 6zM13.5 4H16v12h-2.5z"/></svg></button><span id="tm">0.0 s</span><button class="btn" id="live">Live</button><span class="sp"></span><span class="lab">Speed</span><input class="spd" type="range" id="sp" min="0" max="1" step="0.01" value="1" aria-label="Playback speed"><b id="spv" style="min-width:44px;font-weight:500">1×</b><button class="btn" id="snd">Sound on</button></div></footer>
+<div id="perf" class="panel"><canvas id="pg2" width="300" height="60"></canvas><div class="kv" id="pk"></div></div>
+<div id="msg" class="panel" style="opacity:0" role="status"></div>
+<div id="help" class="panel" role="dialog" aria-label="Help"></div>
+<script type="module">/*APP*/</script></body></html>
