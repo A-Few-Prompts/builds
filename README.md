@@ -6,17 +6,17 @@ The code AI models wrote for the projects on [A Few Prompts](https://afewprompts
 
 | Project | Builds |
 | --- | --- |
-| [Who Built the Best Automated Conveyor Belt Factory? \| Claude vs GPT vs Gemini](project-8a4c7399/) | Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon |
-| [Who Built the Best Procedural Creature Locomotion IK? \| Claude vs GPT vs Gemini](project-dae43418/) | Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon |
-| [I Asked 3 AIs to Simulate Water. Which Looks Most Realistic?](project-81637a3d/) | Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon |
-| [#1 One prompt, three oceans](one-prompt-three-oceans/) | Gemini 4 Neon, GPT-6.3 Astra, Claude Opus 5.6 |
+| [Who Built the Best Automated Conveyor Belt Factory? \| Claude vs GPT vs Gemini](who-built-the-best-automated-conveyor-belt-factory-claude-vs-gpt-vs-gemini/) | Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon |
+| [Who Built the Best Procedural Creature Locomotion IK? \| Claude vs GPT vs Gemini](who-built-the-best-procedural-creature-locomotion-ik-claude-vs-gpt-vs-gemini/) | Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon |
+| [I Asked 3 AIs to Simulate Water. Which Looks Most Realistic?](i-asked-3-ais-to-simulate-water-which-looks-most-realistic/) | Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon |
+| [#1 One prompt, three oceans](1-one-prompt-three-oceans/) | Gemini 4 Neon, GPT-6.3 Astra, Claude Opus 5.6 |
 
 ## Run a build
 
 Serve a build's folder with any static web server, then open the address it prints:
 
 ```sh
-npx serve one-prompt-three-oceans/claude-opus-5-6
+npx serve who-built-the-best-automated-conveyor-belt-factory-claude-vs-gpt-vs-gemini/claude-opus-5-6
 ```
 
 A `source` folder holds the code before bundling. The other builds have only their finished page. This is experimental AI-generated code, published as the models left it and not maintained.
