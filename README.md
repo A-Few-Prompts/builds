@@ -19,7 +19,7 @@ Serve a build's folder with any static web server, then open the address it prin
 npx serve one-prompt-three-oceans/claude-opus-5-6
 ```
 
-A `source` folder holds the code before bundling. Builds without one were written directly as a single page. This is experimental AI-generated code, published as the models left it and not maintained.
+A `source` folder holds the code before bundling. The other builds have only their finished page. This is experimental AI-generated code, published as the models left it and not maintained.
 
 ## License
 
