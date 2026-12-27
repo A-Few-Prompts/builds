@@ -6,6 +6,7 @@ The code AI models wrote for the projects on [A Few Prompts](https://afewprompts
 
 | Project | Builds |
 | --- | --- |
+| [Claude vs GPT vs Gemini: Who Built the Best Smart Home?](claude-vs-gpt-vs-gemini-who-built-the-best-smart-home/) | Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon |
 | [Which AI Built the Best Beach Simulator? Claude vs GPT vs Gemini](which-ai-built-the-best-beach-simulator-claude-vs-gpt-vs-gemini/) | Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon |
 | [Which AI Built the Best Webdesign? Claude vs GPT vs Gemini](which-ai-built-the-best-webdesign-claude-vs-gpt-vs-gemini/) | Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon |
 | [Who Built the Best Automated Conveyor Belt Factory? \| Claude vs GPT vs Gemini](who-built-the-best-automated-conveyor-belt-factory-claude-vs-gpt-vs-gemini-2/) | Claude Opus 5.6, GPT-6.3 Astra, Gemini 4 Neon |
@@ -19,7 +20,7 @@ The code AI models wrote for the projects on [A Few Prompts](https://afewprompts
 Serve a build's folder with any static web server, then open the address it prints:
 
 ```sh
-npx serve which-ai-built-the-best-beach-simulator-claude-vs-gpt-vs-gemini/claude-opus-5-6
+npx serve claude-vs-gpt-vs-gemini-who-built-the-best-smart-home/claude-opus-5-6
 ```
 
 A `source` folder holds the code before bundling. The other builds have only their finished page. This is experimental AI-generated code, published as the models left it and not maintained.

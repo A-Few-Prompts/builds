@@ -1,0 +1,51 @@
+// Crisp Original Architectural SVG Icon Set (Zero External Dependencies)
+
+const PATHS = {
+  sofa: '<path d="M3 12V8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v4"/><path d="M2 12a2 2 0 0 1 2 2v4h16v-4a2 2 0 0 1 2-2"/><path d="M6 18v2M18 18v2"/>',
+  utensils: '<path d="M5 3v7a3 3 0 0 0 6 0V3M8 3v18M17 3v18M17 3a3 3 0 0 1 3 3v5a2 2 0 0 1-2 2h-1"/>',
+  door: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M2 21h20"/><circle cx="15" cy="12" r="1"/>',
+  car: '<path d="M5 17H3v-5l2-5h14l2 5v5h-2"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9.5 17h5"/>',
+  bed: '<path d="M3 7v11M21 18v-6a3 3 0 0 0-3-3H3"/><path d="M3 14h18"/><circle cx="7.5" cy="10.5" r="1.5"/>',
+  bath: '<path d="M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-3Z"/><path d="M6 12V6a2 2 0 0 1 2-2h1"/><path d="M7 19l-1 2M17 19l1 2"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  sparkles: '<path d="M12 3l1.8 4.8L19 9.5l-4.5 2.4L13 17l-2.3-4.6L6 10.5l4.4-2.3L12 3Z"/><path d="M5 18l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z"/>',
+  waves: '<path d="M2 10c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>',
+  moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11Z"/>',
+  sunset: '<path d="M12 10V4M4.93 10.93l1.41 1.41M19.07 10.93l-1.41 1.41M2 18h20M6 18a6 6 0 0 1 12 0"/>',
+  shield: '<path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3Z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.5"/>',
+  zap: '<path d="M13 2L4 14h7l-1 8 10-12h-7l0-8Z"/>',
+  thermometer: '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"/>',
+  blinds: '<path d="M3 5h18M5 9h14M5 13h14M5 17h14M12 5v15"/>',
+  camera: '<path d="M3 8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"/><path d="M16 10l5-3v10l-5-3"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>',
+  play: '<polygon points="6,4 20,12 6,20"/>',
+  pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+  tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/>',
+  flame: '<path d="M12 22c4.4 0 7-3 7-7 0-4.2-3.4-7.6-5.2-10-.5 2.4-1.8 3.6-2.8 4.2-.4-1.8-1-3-2-4.2C6.8 8 5 11.4 5 15c0 4 2.6 7 7 7Z"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  fan: '<circle cx="12" cy="12" r="2.2"/><path d="M12 9.8c0-3.5 3.5-5.8 5.8-4s1 4.8-3.8 5.2M14.2 12c3.5 0 5.8 3.5 4 5.8s-4.8 1-5.2-3.8M12 14.2c0 3.5-3.5 5.8-5.8 4s-1-4.8 3.8-5.2M9.8 12c-3.5 0-5.8-3.5-4-5.8s4.8-1 5.2 3.8"/>',
+  coffee: '<path d="M17 8h1a3 3 0 0 1 0 6h-1"/><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z"/><path d="M7 3v2M11 3v2"/>',
+  fridge: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M6 10h12M10 6v2M10 13v3"/>',
+  oven: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="7" y="10" width="10" height="7" rx="1"/><path d="M8 7h.01M12 7h.01M16 7h.01"/>',
+  leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+  home: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>',
+  layers: '<polygon points="12,3 22,8.5 12,14 2,8.5"/><polyline points="2,13 12,18.5 22,13"/><polyline points="2,17.5 12,23 22,17.5"/>',
+  map: '<polygon points="3,6 9,3 15,6 21,3 21,18 15,21 9,18 3,21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  pin: '<path d="M12 22s7-5.7 7-12a7 7 0 1 0-14 0c0 6.3 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  chevronLeft: '<polyline points="15,18 9,12 15,6"/>',
+  chevronRight: '<polyline points="9,18 15,12 9,6"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.6 1.2 1.3 1.4 2.1h4.2c.2-.8.7-1.5 1.4-2.1A6 6 0 0 0 12 3Z"/>',
+  film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4"/>',
+  activity: '<polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/>',
+};
+
+export function icon(name, size = 15, cls = '') {
+  const body = PATHS[name] || PATHS.home;
+  return `<svg class="ico ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}

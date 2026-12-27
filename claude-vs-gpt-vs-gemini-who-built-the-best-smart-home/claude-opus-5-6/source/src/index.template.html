@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-poster-ready="false">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lintel, home control for Alder House</title>
+<meta name="description" content="An interactive 3D control center for a simulated smart home.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2318201f'/%3E%3Cpath d='M6 10h20M9.5 10v14M22.5 10v14' stroke='%23e9ede7' stroke-width='3.4' fill='none'/%3E%3C/svg%3E">
+<!--
+Lintel, a simulated smart home. The house, textures, artwork, icons and light volumes are original and generated in code.
+Contains Three.js r170 and the Inter typeface (Copyright 2016 The Inter Project Authors, https://github.com/rsms/inter,
+SIL Open Font License 1.1, https://openfontlicense.org).
+
+Three.js:
+The MIT License
+
+Copyright © 2010-2024 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+-->
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="app" class="loading">
+  <canvas id="stage" tabindex="0" aria-label="3D view of the house. Drag to rotate, scroll to zoom, click a room to open its controls."></canvas>
+  <div id="overlay" aria-hidden="false"></div>
+  <aside id="left" class="panel" aria-label="House and rooms"></aside>
+  <nav id="viewbar" aria-label="View"></nav>
+  <section id="right" class="panel" aria-label="Controls"></section>
+  <footer id="ribbon" class="panel" aria-label="Clock and day"></footer>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="tip" role="tooltip"></div>
+  <dialog id="camview" aria-label="Camera"></dialog>
+</div>
+<div id="boot"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 18h52M14 18v36M50 18v36"/></svg><p id="boot-t">Opening the house</p><div class="bar"><i id="boot-b"></i></div></div>
+<script type="module">/*JS*/</script>
+</body>
+</html>
