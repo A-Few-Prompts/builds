@@ -1,0 +1,26 @@
+{
+  "id": "explorer",
+  "heightMeters": 1.78,
+  "files": {
+    "rigged": {
+      "file": "rigged.glb",
+      "bytes": 4278304
+    },
+    "walk": {
+      "file": "walk.glb",
+      "bytes": 4370424
+    },
+    "run": {
+      "file": "run.glb",
+      "bytes": 4350204
+    },
+    "idle": {
+      "file": "idle.glb",
+      "bytes": 4520644
+    },
+    "jump": {
+      "file": "jump.glb",
+      "bytes": 4412520
+    }
+  }
+}

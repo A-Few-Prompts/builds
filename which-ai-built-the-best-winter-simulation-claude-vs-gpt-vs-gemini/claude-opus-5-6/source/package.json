@@ -1,0 +1,1 @@
+{"name":"hollowfrost","private":true,"type":"module","scripts":{"build":"node tools/build.mjs","dev":"node tools/build.mjs --serve"},"dependencies":{"esbuild":"^0.28.2","three":"^0.188.0"},"devDependencies":{"@gltf-transform/core":"^4.5.1","@gltf-transform/extensions":"^4.5.1","@gltf-transform/functions":"^4.5.1","puppeteer-core":"^26.3.0","sharp":"^0.35.6"}}

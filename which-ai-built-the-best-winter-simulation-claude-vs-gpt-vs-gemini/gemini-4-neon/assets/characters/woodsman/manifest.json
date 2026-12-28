@@ -1,0 +1,22 @@
+{
+  "id": "woodsman",
+  "heightMeters": 1.82,
+  "files": {
+    "rigged": {
+      "file": "rigged.glb",
+      "bytes": 5145388
+    },
+    "walk": {
+      "file": "walk.glb",
+      "bytes": 5237468
+    },
+    "run": {
+      "file": "run.glb",
+      "bytes": 5217240
+    },
+    "idle": {
+      "file": "idle.glb",
+      "bytes": 5387672
+    }
+  }
+}

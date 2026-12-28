@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Frostvale — Real-Time 3D Winter & Dynamic Snow Simulation</title>
+    <script type="module" crossorigin src="./assets/index-zvFTbNQM.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-sq3MRfe2.css">
+  </head>
+  <body>
+    <div id="canvas-container"></div>
+
+    <!-- Loading Splash -->
+    <div id="loading-overlay">
+      <div class="loading-card">
+        <div class="loading-crest">❄</div>
+        <h1>FROSTVALE</h1>
+        <p class="loading-subtitle">Dynamic Alpine Winter & Real-Time Snow Simulation</p>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill"></div>
+        </div>
+        <div id="loading-status">Initializing WebGL2 snow simulation…</div>
+      </div>
+    </div>
+
+    <!-- Compact Top-Left Telemetry & Environment Pill -->
+    <div id="hud-telemetry">
+      <div class="hud-title-row">
+        <span class="hud-brand">❄ FROSTVALE</span>
+        <span id="hud-clock" class="hud-chip">10:30</span>
+        <span id="hud-weather-badge" class="hud-chip accent">Gentle Snowfall</span>
+      </div>
+      <div class="hud-metrics-grid">
+        <div class="hud-metric"><span>FPS</span><strong id="m-fps">--</strong></div>
+        <div class="hud-metric"><span>FRAME</span><strong id="m-ms">-- ms</strong></div>
+        <div class="hud-metric"><span>CALLS</span><strong id="m-calls">--</strong></div>
+        <div class="hud-metric"><span>TRIS</span><strong id="m-tris">--</strong></div>
+        <div class="hud-metric"><span>SNOW DEPTH</span><strong id="m-depth">-- cm</strong></div>
+        <div class="hud-metric"><span>TEMP</span><strong id="m-temp">--°C</strong></div>
+        <div class="hud-metric"><span>WIND</span><strong id="m-wind">-- m/s</strong></div>
+        <div class="hud-metric"><span>PARTICLES</span><strong id="m-particles">--</strong></div>
+      </div>
+    </div>
+
+    <!-- Bottom-Left Interactive Tool Bar & Controls Hint -->
+    <div id="hud-bottom-bar">
+      <div class="tool-dock" id="tool-dock">
+        <button class="tool-btn active" data-tool="navigate" title="Navigate & Look (1)">
+          <span class="tool-key">1</span><span>Explore</span>
+        </button>
+        <button class="tool-btn" data-tool="pile" title="Sculpt / Pile Snow (2)">
+          <span class="tool-key">2</span><span>Pile Snow</span>
+        </button>
+        <button class="tool-btn" data-tool="dig" title="Dig / Carve Snow (3)">
+          <span class="tool-key">3</span><span>Dig Snow</span>
+        </button>
+        <button class="tool-btn" data-tool="smooth" title="Smooth Snow Surface (4)">
+          <span class="tool-key">4</span><span>Smooth</span>
+        </button>
+        <button class="tool-btn" data-tool="gust" title="Localized Wind Gust (5)">
+          <span class="tool-key">5</span><span>Wind Gust</span>
+        </button>
+        <div class="tool-sep"></div>
+        <button class="tool-btn" id="btn-cam-cycle" title="Cycle Camera Mode (V)">
+          <span class="tool-key">V</span><span id="cam-mode-label">3rd Person</span>
+        </button>
+        <button class="tool-btn" id="btn-audio-toggle" title="Toggle Audio (M)">
+          <span class="tool-key">M</span><span id="audio-label">Audio On</span>
+        </button>
+        <button class="tool-btn" id="btn-panel-toggle" title="Toggle Controls Panel (H)">
+          <span class="tool-key">H</span><span>Controls</span>
+        </button>
+      </div>
+      <div class="controls-hint" id="controls-hint">
+        <span><b>WASD</b> Move</span>
+        <span><b>Shift</b> Sprint</span>
+        <span><b>Space</b> Jump</span>
+        <span><b>Drag</b> Orbit / Manipulate Snow</span>
+        <span><b>Scroll</b> Zoom / Brush Size</span>
+      </div>
+    </div>
+
+    <!-- Compact Professional Control Panel -->
+    <aside id="control-panel" class="panel-open">
+      <div class="panel-header">
+        <div>
+          <h2>Environment Controls</h2>
+          <span class="panel-sub">Real-time weather, snow physics & rendering</span>
+        </div>
+        <button id="panel-close-btn" title="Collapse Panel (H)">✕</button>
+      </div>
+      <div class="panel-tabs">
+        <button class="tab-btn active" data-tab="weather">Weather</button>
+        <button class="tab-btn" data-tab="snow">Snow & Wind</button>
+        <button class="tab-btn" data-tab="camera">Camera</button>
+        <button class="tab-btn" data-tab="system">Quality</button>
+      </div>
+      <div id="panel-body" class="panel-body"></div>
+    </aside>
+
+  </body>
+</html>

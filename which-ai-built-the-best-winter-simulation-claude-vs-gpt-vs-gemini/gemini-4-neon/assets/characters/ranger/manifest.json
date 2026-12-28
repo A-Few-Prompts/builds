@@ -1,0 +1,22 @@
+{
+  "id": "ranger",
+  "heightMeters": 1.7,
+  "files": {
+    "rigged": {
+      "file": "rigged.glb",
+      "bytes": 4070064
+    },
+    "walk": {
+      "file": "walk.glb",
+      "bytes": 4162412
+    },
+    "run": {
+      "file": "run.glb",
+      "bytes": 4142176
+    },
+    "idle": {
+      "file": "idle.glb",
+      "bytes": 4312596
+    }
+  }
+}
