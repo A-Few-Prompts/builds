@@ -1,0 +1,25 @@
+import * as T from 'three';
+import { R, COM } from './physics.js';
+const TAGS = ['FL', 'FR', 'RL', 'RR'];
+export class RoverView {
+  constructor(m, scene, models) {
+    this.n = m.nodes; this.body = m.nodes.body; scene.add(this.body); this.body.matrixAutoUpdate = false; m.nodes.wheel.removeFromParent();
+    this.w = TAGS.map((t, i) => { const w = m.nodes.wheel.clone(); w.position.set(i % 2 ? .18 : -.18, 0, 0); if (!(i % 2)) w.rotation.y = Math.PI; w.rotation.order = 'YXZ'; const k = m.nodes['knuckle_' + t]; k.add(w); return { w, k, lo: m.nodes['lower_' + t], up: m.nodes['upper_' + t], sh: m.nodes['shock_' + t], y0: k.position.y, s: i % 2 ? 1 : -1, shp: m.nodes['shock_' + t].position.clone(), len: Math.hypot(.20, .535), a0: Math.atan2(-.535, .20) }; });
+    this.samples = Array.from({ length: 14 }, (_, i) => m.nodes['sample_' + String(i).padStart(2, '0')]); this.samples.forEach(s => s.traverse(o => { if (o.isMesh && o.material.name === 'crystal') { o.material = models.mat('crystal', 'rover').clone(); o.material.onBeforeCompile = models.mats.rovercrystal.onBeforeCompile; o.material.customProgramCacheKey = models.mats.rovercrystal.customProgramCacheKey; } })); this.cargo([]);
+    this.whip = [{ n: m.nodes.whip_L, x: 0, z: 0, vx: 0, vz: 0 }, { n: m.nodes.whip_R, x: 0, z: 0, vx: 0, vz: 0 }]; this.lv = new T.Vector3(); this.arm = 0; this.armT = 0; this.spin = 0; this.lamp = models.mats.roverlamp; this.tail = models.mats.roverglow_red; this.decal(m.nodes.decal_rear, models);
+  }
+  decal(n, models) { const c = document.createElement('canvas'); c.width = 512; c.height = 116; const g = c.getContext('2d'); g.fillStyle = '#d9d6cc'; g.fillRect(0, 0, 512, 116); g.fillStyle = '#d9500f'; g.fillRect(0, 0, 26, 116); g.fillStyle = '#17181a'; g.font = '700 74px B612, sans-serif'; g.textBaseline = 'middle'; g.fillText('LRV 14', 54, 62); g.font = '400 19px B612, sans-serif'; g.fillText('EREBUS', 392, 42); g.fillText('SURVEY', 392, 70); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; n.traverse(o => { if (o.isMesh) { const uv = o.geometry.attributes.uv, p = o.geometry.attributes.position; const xs = [], ys = []; for (let i = 0; i < p.count; i++) { xs.push(p.getX(i)); ys.push(p.getY(i)); } const a = Math.min(...xs), b = Math.max(...xs), d = Math.min(...ys), e = Math.max(...ys); for (let i = 0; i < p.count; i++) uv.setXY(i, (xs[i] - a) / (b - a), (ys[i] - d) / (e - d)); o.material.map = t; o.material.color.set(0xffffff); o.material.needsUpdate = true; } }); }
+  cargo(list) { this.samples.forEach((s, i) => { s.visible = i < list.length; if (list[i]) s.traverse(o => { if (o.isMesh && o.material.name === 'crystal') { o.material.color.set(list[i].color); } }); }); }
+  update(r, dt, o) {
+    r.matrix(this.body.matrix); this.body.matrixWorldNeedsUpdate = true;
+    r.wheels.forEach((k, i) => { const w = this.w[i]; w.k.position.y = w.y0 + k.s; w.k.rotation.y = -k.steer; w.w.rotation.x = (i % 2 ? -1 : 1) * k.rot; const a = Math.asin(Math.max(-.6, Math.min(.6, k.s / .34))); w.lo.rotation.z = a * w.s; w.up.rotation.z = a * w.s * 1.06; const dx = .20, dy = -.535 + k.s, L = Math.hypot(dx, dy); w.sh.rotation.z = (Math.atan2(dy, dx) - w.a0) * w.s; w.sh.scale.y = L / w.len; });
+    const acc = A.copy(r.v).sub(this.lv).multiplyScalar(1 / Math.max(dt, .004)).applyQuaternion(B.copy(r.rq).conjugate()); this.lv.copy(r.v); this.acc = acc;
+    for (const w of this.whip) { const f = 90; w.vx += (-w.x * f + acc.z * .9 + r.w.x * 2) * dt; w.vz += (-w.z * f - acc.x * .9 - r.w.z * 2) * dt; const d = Math.exp(-dt * 1.6); w.vx *= d; w.vz *= d; w.x = Math.max(-.35, Math.min(.35, w.x + w.vx * dt)); w.z = Math.max(-.35, Math.min(.35, w.z + w.vz * dt)); w.n.rotation.set(w.x, 0, w.z); }
+    const E = this.eul ??= new T.Euler(); E.setFromQuaternion(r.rq, 'YXZ'); this.yaw = E.y; this.pitch = E.x; this.roll = E.z; this.n.dish.rotation.y += Math.atan2(Math.sin(-E.y - o.earthAz - this.n.dish.rotation.y), Math.cos(-E.y - o.earthAz - this.n.dish.rotation.y)) * Math.min(1, dt * 2.5);
+    this.n.camera_head.rotation.y = Math.sin(r.t * .35) * .5 - r.steer * .8; const h = this.n.driver_head; h.rotation.y += (-r.steer * 1.1 + Math.sin(r.t * .41) * .10 - h.rotation.y) * Math.min(1, dt * 4); h.rotation.x = Math.max(-.2, Math.min(.2, -acc.z * .012)); h.rotation.z = Math.max(-.14, Math.min(.14, acc.x * .012));
+    this.arm += (this.armT - this.arm) * Math.min(1, dt * 1.7); const k = this.arm, s = k * k * (3 - 2 * k); this.n.arm_base.rotation.y = s * -.35; this.n.arm_upper.rotation.x = -s * 1.02; this.n.arm_fore.rotation.x = -s * 1.72; this.n.drill.rotation.x = -s * .40; if (this.armT > .5 && k > .9) this.spin += dt * 24; this.n.drill.rotation.y = this.spin;
+    this.lamp.emissiveIntensity = o.lights ? 26 : .15; this.tail.emissiveIntensity = o.brake ? 14 : 1.6;
+  }
+  lamps(u, on) { const M = this.body.matrix; [-.3, .3].forEach((x, i) => { u.uLampP.value[i].set(x, 1.03, -1.75).applyMatrix4(M); u.uLampD.value[i].set(x * .25, -.10, -1).normalize().transformDirection(M); }); u.uLampC.value.setRGB(1, .93, .80).multiplyScalar(on ? 34 : 0); }
+}
+const A = new T.Vector3(), B = new T.Quaternion();

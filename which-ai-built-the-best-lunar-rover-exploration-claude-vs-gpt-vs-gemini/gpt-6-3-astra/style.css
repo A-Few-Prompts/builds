@@ -1,0 +1,65 @@
+*{box-sizing:border-box} :root{--amber:#ffb455;--pad:clamp(20px,2.75vw,56px);color-scheme:dark}
+body{margin:0;background:#010206;color:#fff;font:15px Arial,sans-serif;overflow:hidden;user-select:none;touch-action:none}
+#scene,#shade,#loading{position:fixed;inset:0;width:100%;height:100%}
+#shade{background:linear-gradient(#0006,transparent 15%,transparent 62%,#06080d26 76%,#03050abf 100%),radial-gradient(ellipse 80% 78%,transparent 51%,#02050a5e);pointer-events:none}
+#loading{display:grid;place-items:center;background:#07090c;z-index:5}
+header,#mission,nav,#velocity,#keys,#samples,.row,#touch,#touch div{display:flex;align-items:center}
+header{position:fixed;inset:var(--pad) var(--pad) auto;justify-content:space-between;pointer-events:none}
+nav{gap:10px;pointer-events:auto}
+button{font:inherit;font-weight:bold;cursor:pointer;color:white;background:#171b2199;border:1px solid #ffffff43;border-radius:7px;min-height:43px;padding:0 16px;transition:.18s}
+button:enabled:hover,button:focus-visible{background:#373d46;border-color:white}button:disabled{opacity:.45;cursor:default}
+nav button{width:44px;height:44px;padding:10px;display:grid;place-items:center}
+nav svg,#samples svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
+#mission{gap:15px}#mission strong{display:block;font-size:clamp(17px,1.38vw,26px);letter-spacing:-.35px;margin-top:7px}
+.small,#bearing,#distance,#amount,#hint,#status,kbd{font-family:'Consolas','Courier New',monospace;font-weight:700;font-size:13px;letter-spacing:1.55px}
+.accent{color:var(--amber)}.fade{color:#adb1b9}
+#heading{position:absolute;top:-4px;width:min(32vw,440px);left:50%;transform:translateX(-50%);text-align:center}
+#compass{width:100%}#bearing{display:block;font-size:15px;letter-spacing:1px;margin-top:-2px}
+#marker{position:fixed;pointer-events:none;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);gap:11px;color:var(--amber);filter:drop-shadow(0 2px 3px #000a)}
+#diamond{display:grid;place-items:center;width:21px;height:21px;border:2px solid;border-radius:3px;transform:rotate(45deg);background:#bb721425;box-shadow:0 0 9px #fa98004a}
+#diamond:after{content:'';width:6px;height:6px;background:currentColor;border-radius:1px}
+#distance{white-space:nowrap;font-size:14px;letter-spacing:.3px;background:#080b10be;padding:4px 8px;border-radius:4px}
+#telemetry,#map,#keys,#status,#hint,#touch{position:fixed;filter:drop-shadow(0 2px 4px #0008)}
+#telemetry{left:var(--pad);bottom:var(--pad);width:clamp(212px,16.2vw,302px)}
+#velocity{gap:12px;align-items:baseline}
+#speed{font:bold clamp(49px,4.3vw,80px)/1 Arial;letter-spacing:-2px}
+#gauge{height:6px;margin:9px 0 20px;transform:skewX(-19deg);background:linear-gradient(to right,var(--amber) var(--v),#ffffff4d var(--v));mask:repeating-linear-gradient(90deg,black 0 2.56%,transparent 2.56% 3.57%)}
+.meter{display:grid;grid-template-columns:24px 1fr 47px;gap:10px;align-items:center;margin-top:12px;font:bold 15px Consolas,monospace;text-align:right}
+.meter svg{width:23px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.meter i{position:relative;height:5px;background:#fff3;border-radius:2px;overflow:hidden}
+.meter b{position:absolute;inset:0 auto 0 0;background:#edf2f4;border-radius:2px}
+#map{right:var(--pad);bottom:var(--pad);text-align:center}
+#radar{display:block;width:clamp(158px,13.55vw,252px);margin:auto}
+#samples{gap:9px;justify-content:center;font-size:12px;margin-top:13px;color:#e2e5eb}
+#amount{font-size:15px;letter-spacing:0;color:white}
+#samples svg{width:18px}
+#keys,#hint,#status{left:50%;transform:translateX(-50%);white-space:nowrap}
+#keys{bottom:var(--pad);gap:clamp(13px,1.6vw,32px);color:#f8f8f9;font-weight:500;font-size:14px}
+kbd{display:inline-block;font-size:12px;letter-spacing:.2px;text-align:center;min-width:23px;padding:4px 6px;border-radius:4px;background:#1214188c;border:1px solid #ffffff83;margin-right:3px}
+#hint,#status{font-size:14px;letter-spacing:.35px;background:#090d13de;border:1px solid #ffffff2d;padding:10px 15px;border-radius:6px}
+#hint{bottom:calc(var(--pad) + 54px)}#status{top:19%;color:var(--amber)}
+#hint:empty,#status:empty,#touch{display:none}
+dialog{color:white;padding:30px;width:min(450px,93vw);max-height:92dvh;background:linear-gradient(135deg,#1b2027fa,#0a0d11fa);border:1px solid #ffffff48;border-radius:14px;box-shadow:0 25px 100px #0009;touch-action:pan-y}
+dialog::backdrop{background:#03050991;backdrop-filter:blur(6px)}
+h1{font-size:29px;margin:12px 0 14px;letter-spacing:-1px}
+p{line-height:1.55;color:#c2c7ce;margin:10px 0 18px}
+.row{justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid #ffffff22}
+.row small{display:block;font-size:12px;color:#bbc1cb;margin-top:4px}
+.row button{min-height:35px;padding:0 12px;font:700 14px Consolas,monospace;color:var(--amber)}
+dialog>button{display:block;width:100%;margin-top:10px}
+.primary{background:var(--amber);border-color:transparent;color:#15100a}.primary:enabled:hover{background:#ffcf90}
+input{accent-color:var(--amber)}input[type=checkbox]{width:19px;height:19px}
+@media(max-width:980px){:root{--pad:18px}#mission svg{width:42px}#mission{gap:9px}#mission strong{font-size:16px}.small{font-size:11px}
+#telemetry,#map{transform:scale(.82);transform-origin:bottom left}#map{transform-origin:bottom right}#keys{font-size:12px;gap:10px}kbd{min-width:18px;padding:3px;font-size:11px}
+nav{gap:7px}nav button{width:37px;height:37px;min-height:37px;padding:6px}}
+@media(max-width:790px),(pointer:coarse){
+#keys{display:none}#touch{display:flex;bottom:12px;left:12px;right:12px;justify-content:space-between}
+#touch div{gap:5px}#touch button{padding:0;width:44px;background:#0007;touch-action:none}
+#telemetry,#map{bottom:76px;transform:scale(.71)}#hint{bottom:9px;font-size:12px;padding:7px}#status{font-size:12px}
+}
+@media(max-width:690px){
+#heading{top:66px;width:220px}#bearing{font-size:12px}
+#mission svg{display:none}#mission strong{font-size:14px;max-width:45vw}#touch button{width:39px}#status{top:17%}
+#hint{bottom:64px}#map,#telemetry{bottom:114px}
+}
+@media(max-height:530px){#telemetry,#map{transform:scale(.56);bottom:65px}#hint{bottom:58px}#status{top:23%}#mission svg{display:none}#gauge{margin:4px 0 10px}}

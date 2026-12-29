@@ -1,0 +1,8 @@
+// Bundles everything into one offline page: dist/index.html. No network access at run time.
+import { build } from 'esbuild'; import fs from 'node:fs';
+const t0 = Date.now(), out = await build({ entryPoints: ['src/main.js'], bundle: true, minify: !process.argv.includes('--dev'), format: 'iife', target: 'es2022', write: false, legalComments: 'none', loader: { '.glb': 'binary', '.webp': 'binary', '.json': 'json' }, logLevel: 'warning' });
+const font = (fam, w, f) => `@font-face{font-family:"${fam}";font-weight:${w};font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync(`node_modules/@fontsource/${f}`).toString('base64')}) format("woff2")}`;
+const fonts = font('B612', 400, 'b612/files/b612-latin-400-normal.woff2') + font('B612', 700, 'b612/files/b612-latin-700-normal.woff2') + font('B612 Mono', 400, 'b612-mono/files/b612-mono-latin-400-normal.woff2');
+const js = new TextDecoder().decode(out.outputFiles[0].contents).replaceAll('</script', '<\\/script'), css = fs.readFileSync('src/style.css', 'utf8');
+const html = fs.readFileSync('src/index.template.html', 'utf8').replace('/*FONTS*/', () => fonts).replace('/*CSS*/', () => css).replace('/*JS*/', () => js).replace('<head>', '<head>\n<!-- Includes Three.js (MIT, three.js authors), the meshoptimizer decoder (MIT, Arseny Kapoulkine), the B612 typefaces (SIL OFL 1.1, The B612 Project Authors) and Natural Earth coastlines (public domain) via world-atlas (ISC, Michael Bostock). -->');
+fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/index.html', html); console.log(`dist/index.html ${(html.length / 1e6).toFixed(1)} MB in ${Date.now() - t0} ms`);

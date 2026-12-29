@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Selene 06 · Lunar Survey</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<canvas id="scene" aria-label="Lunar rover exploration"></canvas>
+<div id="shade"></div>
+<header>
+<div id="mission">
+<svg width="54" height="58" viewBox="0 0 54 58" fill="none"><path d="M27 2 51 15V43L27 56 3 43V15Z" stroke="#f5f5f5" stroke-width="1.7"/><circle cx="35" cy="20" r="6.5" fill="#ffac45"/><path d="m6 40 15-21 7.5 10 4-4L48 41 33 32l2 4-6.5-3L21 24l-3 9-2.5-1L6 40Zm7 2 10-5 6 4 8-2-9 7Z" fill="white"/></svg>
+<div><div class="small accent">EXPEDITION <span id="num">01</span> <span class="fade">/ 05</span></div>
+<strong id="goal">Collect a basalt sample</strong></div></div>
+<div id="heading"><canvas id="compass" width="880" height="100"></canvas><b id="bearing"></b></div>
+<nav>
+<button title="Switch camera (C)" id="camera" aria-label="Switch camera"><svg viewBox="0 0 24 24"><path d="m3 7 4 0 2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button title="Simulation settings (T)" id="tune" aria-label="Simulation settings"><svg viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2.3"/><circle cx="16" cy="17" r="2.3"/></svg></button>
+<button title="Pause (Esc)" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="3.4" d="M8 5v14M16 5v14"/></svg></button>
+</nav>
+</header>
+<div id="marker"><span id="diamond"></span><div id="distance"></div></div>
+<div id="status" aria-live="polite"></div>
+<section id="telemetry">
+<div id="velocity"><span id="speed">0</span><span class="small">KM/H</span></div>
+<div id="gauge"></div>
+<div id="meters"></div>
+</section>
+<div id="hint"></div>
+<div id="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span><span><kbd>Space</kbd> Brake</span><span><kbd>F</kbd> Scan</span><span><kbd>E</kbd> Interact</span></div>
+<section id="map"><canvas id="radar" width="400" height="400"></canvas><div class="small" id="samples"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zm-9 5 9 5 9-5m-9 5v10"/></svg>SAMPLES <b id="amount">0 / 1</b></div></section>
+<div id="touch"><div><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button></div><div><button data-key="KeyF">F</button><button data-key="KeyE">E</button><button data-key="Space">■</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div></div>
+<dialog id="modal"></dialog>
+<div id="loading"><span class="small accent">SELENE 06 &nbsp; / &nbsp; INITIALIZING SURVEY</span></div>
+<script defer src="game.js"></script>
+</body></html>

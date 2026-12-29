@@ -1,0 +1,1 @@
+{"name":"selene-survey","private":true,"type":"module","scripts":{"build":"esbuild src/main.js --bundle --minify --outfile=game.js","test":"node --test tests.mjs","e2e":"node qa.mjs"},"dependencies":{"three":"0.180.0"},"devDependencies":{"esbuild":"0.25.12","playwright":"1.65.1"}}
